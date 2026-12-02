@@ -2,5 +2,12 @@
     "chat.editor.preferCopilotHarness": false,
     "chat.defaultToCopilotHarness": false,
     "python.terminal.useEnvFile": true,
-    "chat.agent.maxRequests": 9999
+    "chat.agent.maxRequests": 9999,
+    "python-envs.pythonProjects": [
+        {
+            "path": ".azure",
+            "envManager": "ms-python.python:venv",
+            "packageManager": "ms-python.python:pip"
+        }
+    ]
 }
