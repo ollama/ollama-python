@@ -1527,3 +1527,13 @@ def test_client_chat_with_think_level(httpserver: HTTPServer):
   assert response['model'] == 'qwen3.8:27b'
   assert response['message']['content'] == 'Hi there.'
   assert response['message']['thinking'] == 'Thinking deeply...'
+
+
+def test_parse_host_edge_cases():
+  from ollama._client import _parse_host
+
+  assert _parse_host('https://') == 'https://127.0.0.1:443'
+  assert _parse_host('http://') == 'http://127.0.0.1:80'
+  assert _parse_host('http://127.0.0.1:0') == 'http://127.0.0.1:0'
+  assert _parse_host('https://user:secret@example.com:11434') == 'https://user:secret@example.com:11434'
+  assert _parse_host('https://user@example.com/v1') == 'https://user@example.com:443/v1'
