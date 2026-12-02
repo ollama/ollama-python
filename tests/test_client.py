@@ -14,7 +14,7 @@ from pytest_httpserver import HTTPServer, URIPattern
 from werkzeug.wrappers import Request, Response
 
 from ollama._client import CONNECTION_ERROR_MESSAGE, AsyncClient, Client, _copy_tools
-from ollama._types import Image, Message
+from ollama._types import Image, Message, ResponseError
 
 PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
 PNG_BYTES = base64.b64decode(PNG_BASE64)
@@ -33,6 +33,31 @@ class PrefixPattern(URIPattern):
 
   def match(self, uri):
     return uri.startswith(self.prefix)
+
+
+@pytest.fixture(params=['chat', 'generate'])
+def incomplete_stream_endpoint(httpserver: HTTPServer, request):
+  endpoint = request.param
+  output = {'message': {'role': 'assistant', 'content': 'partial'}} if endpoint == 'chat' else {'response': 'partial'}
+  chunk = {'model': 'dummy', 'done': False, **output}
+  httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST').respond_with_data(json.dumps(chunk) + '\n', content_type='application/x-ndjson')
+  return endpoint
+
+
+def test_client_incomplete_stream(httpserver: HTTPServer, incomplete_stream_endpoint):
+  client = Client(httpserver.url_for('/'))
+  response = getattr(client, incomplete_stream_endpoint)('dummy', stream=True)
+  assert next(response).done is False
+  with pytest.raises(ResponseError, match='without a final done record'):
+    next(response)
+
+
+async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete_stream_endpoint):
+  client = AsyncClient(httpserver.url_for('/'))
+  response = await getattr(client, incomplete_stream_endpoint)('dummy', stream=True)
+  assert (await response.__anext__()).done is False
+  with pytest.raises(ResponseError, match='without a final done record'):
+    await response.__anext__()
 
 
 def test_client_chat(httpserver: HTTPServer):
@@ -103,11 +128,12 @@ def test_client_chat_with_logprobs(httpserver: HTTPServer):
 def test_client_chat_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['I ', "don't ", 'know.']:
+      for index, message in enumerate(['I ', "don't ", 'know.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
+              'done': index == 2,
               'message': {
                 'role': 'assistant',
                 'content': message,
@@ -410,11 +436,12 @@ def test_client_generate_with_invalid_image(httpserver: HTTPServer):
 def test_client_generate_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['Because ', 'it ', 'is.']:
+      for index, message in enumerate(['Because ', 'it ', 'is.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
+              'done': index == 2,
               'response': message,
             }
           )
@@ -910,11 +937,12 @@ async def test_async_client_chat(httpserver: HTTPServer):
 async def test_async_client_chat_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['I ', "don't ", 'know.']:
+      for index, message in enumerate(['I ', "don't ", 'know.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
+              'done': index == 2,
               'message': {
                 'role': 'assistant',
                 'content': message,
@@ -1005,11 +1033,12 @@ async def test_async_client_generate(httpserver: HTTPServer):
 async def test_async_client_generate_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['Because ', 'it ', 'is.']:
+      for index, message in enumerate(['Because ', 'it ', 'is.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
+              'done': index == 2,
               'response': message,
             }
           )
