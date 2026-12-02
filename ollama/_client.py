@@ -646,9 +646,8 @@ class Client(BaseClient):
           break
         sha256sum.update(chunk)
 
-    digest = f'sha256:{sha256sum.hexdigest()}'
-
-    with open(path, 'rb') as r:
+      digest = f'sha256:{sha256sum.hexdigest()}'
+      r.seek(0)
       self._request_raw('POST', f'/api/blobs/{digest}', content=r)
 
     return digest
@@ -1307,17 +1306,17 @@ class AsyncClient(BaseClient):
           break
         sha256sum.update(chunk)
 
-    digest = f'sha256:{sha256sum.hexdigest()}'
+      digest = f'sha256:{sha256sum.hexdigest()}'
+      await r.seek(0)
 
-    async def upload_bytes():
-      async with await anyio.open_file(path, 'rb') as r:
+      async def upload_bytes():
         while True:
           chunk = await r.read(32 * 1024)
           if not chunk:
             break
           yield chunk
 
-    await self._request_raw('POST', f'/api/blobs/{digest}', content=upload_bytes())
+      await self._request_raw('POST', f'/api/blobs/{digest}', content=upload_bytes())
 
     return digest
 
