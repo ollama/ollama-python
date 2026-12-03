@@ -572,7 +572,6 @@ class ShowResponse(SubscriptableBaseModel):
   license: Optional[str] = None
 
   licenses: Optional[List[str]] = None
-  'License text per layer. Use instead of the deprecated license field.'
 
   details: Optional[ModelDetails] = None
 
