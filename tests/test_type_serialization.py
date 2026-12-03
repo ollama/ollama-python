@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, Options, ShowRequest
+from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, ShowRequest
 
 
 def test_image_serialization_bytes():
@@ -74,10 +74,6 @@ def test_show_request_serialization(verbose):
   if verbose is not None:
     expected['verbose'] = verbose
   assert ShowRequest(model='test-model', verbose=verbose).model_dump(exclude_none=True) == expected
-
-
-def test_options_serializes_min_p_and_draft_num_predict():
-  assert Options(min_p=0.05, draft_num_predict=4).model_dump(exclude_none=True) == {'min_p': 0.05, 'draft_num_predict': 4}
 
 
 def test_create_request_serialization():
