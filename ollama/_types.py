@@ -121,8 +121,10 @@ class Options(SubscriptableBaseModel):
   num_keep: Optional[int] = None
   seed: Optional[int] = None
   num_predict: Optional[int] = None
+  draft_num_predict: Optional[int] = None
   top_k: Optional[int] = None
   top_p: Optional[float] = None
+  min_p: Optional[float] = None
   tfs_z: Optional[float] = None
   typical_p: Optional[float] = None
   repeat_last_n: Optional[int] = None
@@ -423,8 +425,8 @@ class ChatResponse(BaseGenerateResponse):
 
 
 class EmbedRequest(BaseRequest):
-  input: Union[str, Sequence[str]]
-  'Input text to embed.'
+  input: Union[str, Sequence[Union[str, Mapping[str, Any]]]]
+  'Input text to embed. Can be a string, a sequence of strings, or a sequence of objects (e.g. with text/image/audio for multimodal input).'
 
   truncate: Optional[bool] = None
   'Truncate the input to the maximum token length.'
@@ -504,6 +506,9 @@ class CreateRequest(BaseStreamableRequest):
   system: Optional[str] = None
   parameters: Optional[Union[Mapping[str, Any], Options]] = None
   messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None
+  renderer: Optional[str] = None
+  parser: Optional[str] = None
+  capabilities: Optional[List[str]] = None
 
 
 class ModelDetails(SubscriptableBaseModel):
@@ -559,6 +564,7 @@ class ShowRequest(BaseRequest):
   """
   Request to show model information.
   """
+  verbose: Optional[bool] = None
 
 
 class ShowResponse(SubscriptableBaseModel):
