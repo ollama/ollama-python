@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image
+from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, Options, ShowRequest
 
 
 def test_image_serialization_bytes():
@@ -66,6 +66,18 @@ def test_image_serialization_string_path_uppercase_extension(extension):
   # case-insensitive check it is silently accepted instead of raising.
   with pytest.raises(ValueError, match='does not exist'):
     Image(value=f'PHOTO.{extension}').model_dump()
+
+
+@pytest.mark.parametrize('verbose', [None, False, True])
+def test_show_request_serialization(verbose):
+  expected = {'model': 'test-model'}
+  if verbose is not None:
+    expected['verbose'] = verbose
+  assert ShowRequest(model='test-model', verbose=verbose).model_dump(exclude_none=True) == expected
+
+
+def test_options_serializes_min_p_and_draft_num_predict():
+  assert Options(min_p=0.05, draft_num_predict=4).model_dump(exclude_none=True) == {'min_p': 0.05, 'draft_num_predict': 4}
 
 
 def test_create_request_serialization():

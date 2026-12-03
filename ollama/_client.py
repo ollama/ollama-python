@@ -50,6 +50,7 @@ from ollama._types import (
   DeleteRequest,
   EmbeddingsRequest,
   EmbeddingsResponse,
+  EmbedInput,
   EmbedRequest,
   EmbedResponse,
   GenerateRequest,
@@ -437,7 +438,7 @@ class Client(BaseClient):
   def embed(
     self,
     model: str = '',
-    input: Union[str, Sequence[str]] = '',
+    input: EmbedInput = '',
     truncate: Optional[bool] = None,
     options: Optional[Union[Mapping[str, Any], Options]] = None,
     keep_alive: Optional[Union[float, str]] = None,
@@ -578,6 +579,9 @@ class Client(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: Literal[False] = False,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> ProgressResponse: ...
 
   @overload
@@ -595,6 +599,9 @@ class Client(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: Literal[True] = True,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> Iterator[ProgressResponse]: ...
 
   def create(
@@ -611,6 +618,9 @@ class Client(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: bool = False,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> Union[ProgressResponse, Iterator[ProgressResponse]]:
     """
     Raises `ResponseError` if the request could not be fulfilled.
@@ -633,6 +643,9 @@ class Client(BaseClient):
         system=system,
         parameters=parameters,
         messages=messages,
+        renderer=renderer,
+        parser=parser,
+        capabilities=capabilities,
       ).model_dump(exclude_none=True),
       stream=stream,
     )
@@ -1098,7 +1111,7 @@ class AsyncClient(BaseClient):
   async def embed(
     self,
     model: str = '',
-    input: Union[str, Sequence[str]] = '',
+    input: EmbedInput = '',
     truncate: Optional[bool] = None,
     options: Optional[Union[Mapping[str, Any], Options]] = None,
     keep_alive: Optional[Union[float, str]] = None,
@@ -1239,6 +1252,9 @@ class AsyncClient(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: Literal[False] = False,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> ProgressResponse: ...
 
   @overload
@@ -1256,6 +1272,9 @@ class AsyncClient(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: Literal[True] = True,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> AsyncIterator[ProgressResponse]: ...
 
   async def create(
@@ -1272,6 +1291,9 @@ class AsyncClient(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: bool = False,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> Union[ProgressResponse, AsyncIterator[ProgressResponse]]:
     """
     Raises `ResponseError` if the request could not be fulfilled.
@@ -1295,6 +1317,9 @@ class AsyncClient(BaseClient):
         system=system,
         parameters=parameters,
         messages=messages,
+        renderer=renderer,
+        parser=parser,
+        capabilities=capabilities,
       ).model_dump(exclude_none=True),
       stream=stream,
     )

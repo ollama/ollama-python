@@ -424,9 +424,12 @@ class ChatResponse(BaseGenerateResponse):
   'Log probabilities for generated tokens if requested.'
 
 
+EmbedInput = Union[str, Mapping[str, Any], Sequence[Union[str, Mapping[str, Any]]]]
+
+
 class EmbedRequest(BaseRequest):
-  input: Union[str, Sequence[Union[str, Mapping[str, Any]]]]
-  'Input text to embed. Can be a string, a sequence of strings, or a sequence of objects (e.g. with text/image/audio for multimodal input).'
+  input: EmbedInput
+  'Input to embed: text, a multimodal object with text/image/audio, or a sequence of either.'
 
   truncate: Optional[bool] = None
   'Truncate the input to the maximum token length.'
@@ -564,6 +567,7 @@ class ShowRequest(BaseRequest):
   """
   Request to show model information.
   """
+
   verbose: Optional[bool] = None
 
 
