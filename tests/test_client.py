@@ -35,6 +35,24 @@ class PrefixPattern(URIPattern):
     return uri.startswith(self.prefix)
 
 
+def test_client_show_verbose(httpserver: HTTPServer):
+  tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
+  httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})
+
+  response = Client(httpserver.url_for('/')).show('dummy', verbose=True)
+  assert response.tensors is not None
+  assert response.tensors[0].model_dump() == tensor
+
+
+async def test_async_client_show_verbose(httpserver: HTTPServer):
+  tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
+  httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})
+
+  response = await AsyncClient(httpserver.url_for('/')).show('dummy', verbose=True)
+  assert response.tensors is not None
+  assert response.tensors[0].model_dump() == tensor
+
+
 @pytest.mark.parametrize('input_', [{'text': 'describe', 'image': PNG_BASE64}, ['plain text', {'text': 'describe', 'image': PNG_BASE64}]])
 def test_client_embed_multimodal(httpserver: HTTPServer, input_):
   httpserver.expect_ordered_request('/api/embed', method='POST', json={'model': 'dummy', 'input': input_}).respond_with_json({'model': 'dummy', 'embeddings': [[0.25]]})

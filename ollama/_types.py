@@ -572,6 +572,11 @@ class ShowRequest(BaseRequest):
 
 
 class ShowResponse(SubscriptableBaseModel):
+  class Tensor(SubscriptableBaseModel):
+    name: str
+    type: str
+    shape: List[int]
+
   modified_at: Optional[datetime] = None
 
   template: Optional[str] = None
@@ -587,6 +592,8 @@ class ShowResponse(SubscriptableBaseModel):
   parameters: Optional[str] = None
 
   capabilities: Optional[List[str]] = None
+
+  tensors: Optional[List[Tensor]] = None
 
 
 class ProcessResponse(SubscriptableBaseModel):
