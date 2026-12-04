@@ -1,60 +1,24 @@
-def handle_failure(user_query, attempt):
-    if attempt == 1:
-        return "I apologize, I did not fully understand that query. Could you please rephrase it, or tell me if this relates to (A) Safety/Emergency, (B) Operations/Status, or (C) Facilities/Construction?" # Structured clarification
-    elif attempt == 2 and 'safety' in user_query:
-        return "SAFETY PRIORITY ALERT: For immediate safety issues, please hang up the bot chat and call [Local Emergency Number]. I am trained for information only." # Hard escalation
-    else:
-        return f"I apologize. I could not resolve this issue with my current data set. Please speak to a human supervisor at extension XXXX, or visit the Information Desk." # Graceful exit
-
-# Key Concept: Attempt Counter & Forced Escalation
-
-CONSTRUCTION_UPDATE = {
-    "date": "2024-10-25",
-    "zone_id": "T2_GATE_C34",
-    "status": ["CLOSED", "WARNING"],
-    "reason": "Maintenance scheduled.",
-    "effective_time": "Until 2024-10-27 06:00 AM EST",
-    "public_impact": "Use Gate C35. Shuttle buses will be rerouted."
-}
-
-
-class StatusDatabase:
-    def __init__(self):
-        self.records = [CONSTRUCTION_UPDATE]
-
-    def query_status(self, zone, search_term):
-        zone_upper = zone.upper()
-        search = search_term.lower()
-        return [
-            record for record in self.records
-            if zone_upper in record["zone_id"].upper()
-            and search in " ".join(str(value) for value in record.values()).lower()
-        ]
-
-
-database = StatusDatabase()
-
-def get_construction_update(zone, search_term):
-    # 1. Check the live data feed (simulated API call)
-    live_data = database.query_status(zone, search_term) 
-
-    if not live_data:
-        return "No current construction updates found for this zone."
-    
-    update = live_data[0] # Get the most recent status
-    
-    # 2. Build a precise, actionable summary
-    response = (
-        f"ATTENTION: {zone} is currently {update['status'][0]}. "
-        f"Reason: {update['reason']} It will reopen/be accessible by {update['effective_time']}. "
-        f"ACTION REQUIRED: Please follow the alternate route specified: {update['public_impact']}."
-    )
-    return response
-
-# Key Concept: Always state the source and validity date.
-# Assume you have loaded all SOPs into a directory named 'manuals/'
-
+import re
 from pathlib import Path
+
+SAFETY_KEYWORDS = ('emergency', 'safety', 'medical', 'fire', 'smoke')
+
+
+def _contains_keyword(query, keywords):
+    return any(re.search(rf'\b{re.escape(keyword)}\b', query, re.IGNORECASE) for keyword in keywords)
+
+
+def handle_failure(user_query, attempt):
+    if _contains_keyword(user_query, SAFETY_KEYWORDS):
+        return 'For immediate danger, contact local emergency services. Follow posted safety instructions and directions from airport staff.'
+    if attempt == 1:
+        return 'I apologize, I did not fully understand that query. Could you please rephrase it, or tell me if this relates to (A) Safety/Emergency, (B) Operations/Status, or (C) Facilities/Construction?'
+    return 'I apologize. I could not resolve this issue with my current data set. Please ask airport staff or visit the Information Desk.'
+
+
+def get_construction_update(zone='', search_term=''):
+    target = f' for {zone}' if zone else ''
+    return f'Construction updates{target} are unavailable because no live data source is connected.'
 
 
 def create_embeddings(chunks):
@@ -112,20 +76,15 @@ def greet():
 # because safety protocols are too important to let AI "interpret."
 
 def run_safety_protocol(query):
-    query = query.lower()
-    if 'medical' in query:
-        return "EMERGENCY PROTOCOL ACTIVE: For immediate medical emergencies, dial [LOCAL NUMBER] and follow the instructions of local uniformed staff immediately."
-    elif 'fire' in query or 'smoke' in query:
-        return "LIFE SAFETY ALERT: Evacuate IMMEDIATELY. Move away from the source, follow designated exit signs, and meet at Assembly Point Gamma."
-    else:
-        return "Safety Check: If you are unsure about a safety procedure, always consult local law enforcement or fire marshals on site."
+    return 'For immediate danger, contact local emergency services. Follow posted safety instructions and directions from airport staff.'
+
+
 def route_query(user_input: str):
-    lower_query = user_input.lower()
-    if any(k in lower_query for k in ["emergency", "safety", "medical", "fire", "smoke"]):
+    if _contains_keyword(user_input, SAFETY_KEYWORDS):
         return "SAFETY"
-    if any(k in lower_query for k in ["construction", "gate", "zone"]):
+    if _contains_keyword(user_input, ('construction', 'gate', 'zone')):
         return "CONSTRUCTION"
-    if any(k in lower_query for k in ["operations", "status"]):
+    if _contains_keyword(user_input, ('operations', 'status')):
         return "OPERATIONS"
     return "GENERAL"
 
@@ -135,7 +94,7 @@ def chat_with_aioc(user_query):
     if intent == "SAFETY":
         return run_safety_protocol(user_query)
     if intent == "CONSTRUCTION":
-        return get_construction_update("T2_GATE_C34", "gate")
+        return get_construction_update()
     if intent == "OPERATIONS":
         return "Current operations information is available through the airport operations desk."
     return "I apologize, I am unsure how to assist with that topic. Please try rephrasing your question."
