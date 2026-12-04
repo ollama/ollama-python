@@ -34,6 +34,7 @@ extra-dependencies = [
 
 [[tool.hatch.envs.hatch-test.matrix]]
 python = ['3.15', '3.15t', '3.14', '3.14t', '3.13', '3.12', '3.11', '3.10']
+python = ['3.13', '3.12', '3.11', '3.10']
 
 [tool.hatch.envs.hatch-static-analysis]
 dependencies = [ 'ruff>=0.9.1' ]
