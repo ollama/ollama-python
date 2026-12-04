@@ -893,6 +893,13 @@ def test_client_create_blob_exists(httpserver: HTTPServer):
     assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
 
+@pytest.mark.parametrize('fields, expected', [({'serving_context_length': 4096}, 4096), ({}, None)])
+def test_client_show_serving_context_length(httpserver: HTTPServer, fields, expected):
+  httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy'}).respond_with_json({'model_info': {'llama.context_length': 131072}, **fields})
+  with Client(httpserver.url_for('/')) as client:
+    assert client.show('dummy').serving_context_length == expected
+
+
 def test_client_delete(httpserver: HTTPServer):
   httpserver.expect_ordered_request(PrefixPattern('/api/delete'), method='DELETE').respond_with_response(Response(status=200))
   client = Client(httpserver.url_for('/api/delete'))
