@@ -194,6 +194,10 @@ class Client(BaseClient):
 
           done = False
           for line in r.iter_lines():
+            if not line:
+              # Proxies and compatible servers can pad or re-chunk the
+              # NDJSON stream with blank lines.
+              continue
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
@@ -819,6 +823,10 @@ class AsyncClient(BaseClient):
 
           done = False
           async for line in r.aiter_lines():
+            if not line:
+              # Proxies and compatible servers can pad or re-chunk the
+              # NDJSON stream with blank lines.
+              continue
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
