@@ -1380,6 +1380,46 @@ async def test_async_client_connection_error():
   assert str(exc_info.value) == 'Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download'
 
 
+response_error_json_bodies = [
+  ('{"error": "boom"}', 'boom'),
+  ('null', 'null'),
+  ('[]', '[]'),
+  ('"gateway timeout"', '"gateway timeout"'),
+]
+
+
+@pytest.mark.parametrize('body, expected_error', response_error_json_bodies)
+def test_client_response_error_json_body_shapes(httpserver: HTTPServer, body: str, expected_error: str):
+  "A non-2xx JSON body that is not an object must raise ResponseError with the raw body instead of crashing on decode."
+
+  httpserver.expect_ordered_request('/api/chat', method='POST').respond_with_response(
+    Response(body, status=502, content_type='application/json'),
+  )
+
+  client = Client(httpserver.url_for('/'))
+  with pytest.raises(ResponseError) as exc_info:
+    client.chat('dummy', messages=[{'role': 'user', 'content': 'Hello'}])
+
+  assert exc_info.value.status_code == 502
+  assert exc_info.value.error == expected_error
+
+
+@pytest.mark.parametrize('body, expected_error', response_error_json_bodies)
+async def test_async_client_response_error_json_body_shapes(httpserver: HTTPServer, body: str, expected_error: str):
+  "A non-2xx JSON body that is not an object must raise ResponseError with the raw body instead of crashing on decode."
+
+  httpserver.expect_ordered_request('/api/chat', method='POST').respond_with_response(
+    Response(body, status=502, content_type='application/json'),
+  )
+
+  client = AsyncClient(httpserver.url_for('/'))
+  with pytest.raises(ResponseError) as exc_info:
+    await client.chat('dummy', messages=[{'role': 'user', 'content': 'Hello'}])
+
+  assert exc_info.value.status_code == 502
+  assert exc_info.value.error == expected_error
+
+
 def test_arbitrary_roles_accepted_in_message():
   _ = Message(role='somerandomrole', content="I'm ok with you adding any role message now!")
 
