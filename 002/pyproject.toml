@@ -1,0 +1,17 @@
+[project]
+name = "sfo1-chat"
+version = "0.1.0"
+description = "Interactive SFO1 Airport Chat command-line application"
+requires-python = ">=3.8"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
