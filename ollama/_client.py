@@ -192,11 +192,16 @@ class Client(BaseClient):
             e.response.read()
             raise ResponseError(e.response.text, e.response.status_code) from None
 
+          done = False
           for line in r.iter_lines():
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
+            done = done or part.get('done') is True
             yield cls(**part)
+
+          if cls in (ChatResponse, GenerateResponse) and not done:
+            raise ResponseError('Response stream ended without a final done record')
 
       return inner()
 
@@ -812,11 +817,16 @@ class AsyncClient(BaseClient):
             await e.response.aread()
             raise ResponseError(e.response.text, e.response.status_code) from None
 
+          done = False
           async for line in r.aiter_lines():
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
+            done = done or part.get('done') is True
             yield cls(**part)
+
+          if cls in (ChatResponse, GenerateResponse) and not done:
+            raise ResponseError('Response stream ended without a final done record')
 
       return inner()
 
