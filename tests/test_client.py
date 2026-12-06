@@ -35,6 +35,31 @@ class PrefixPattern(URIPattern):
     return uri.startswith(self.prefix)
 
 
+@pytest.fixture(params=['chat', 'generate'])
+def incomplete_stream_endpoint(httpserver: HTTPServer, request):
+  endpoint = request.param
+  output = {'message': {'role': 'assistant', 'content': 'partial'}} if endpoint == 'chat' else {'response': 'partial'}
+  chunk = {'model': 'dummy', 'done': False, **output}
+  httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST').respond_with_data(json.dumps(chunk) + '\n', content_type='application/x-ndjson')
+  return endpoint
+
+
+def test_client_incomplete_stream(httpserver: HTTPServer, incomplete_stream_endpoint):
+  client = Client(httpserver.url_for('/'))
+  response = getattr(client, incomplete_stream_endpoint)('dummy', stream=True)
+  assert next(response).done is False
+  with pytest.raises(ResponseError, match='without a final done record'):
+    next(response)
+
+
+async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete_stream_endpoint):
+  client = AsyncClient(httpserver.url_for('/'))
+  response = await getattr(client, incomplete_stream_endpoint)('dummy', stream=True)
+  assert (await response.__anext__()).done is False
+  with pytest.raises(ResponseError, match='without a final done record'):
+    await response.__anext__()
+
+
 def test_client_chat(httpserver: HTTPServer):
   httpserver.expect_ordered_request(
     '/api/chat',
@@ -103,12 +128,12 @@ def test_client_chat_with_logprobs(httpserver: HTTPServer):
 def test_client_chat_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['I ', "don't ", 'know.']:
+      for index, message in enumerate(['I ', "don't ", 'know.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
-              'done': message == 'know.',
+              'done': index == 2,
               'message': {
                 'role': 'assistant',
                 'content': message,
@@ -411,12 +436,12 @@ def test_client_generate_with_invalid_image(httpserver: HTTPServer):
 def test_client_generate_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['Because ', 'it ', 'is.']:
+      for index, message in enumerate(['Because ', 'it ', 'is.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
-              'done': message == 'is.',
+              'done': index == 2,
               'response': message,
             }
           )
@@ -912,12 +937,12 @@ async def test_async_client_chat(httpserver: HTTPServer):
 async def test_async_client_chat_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['I ', "don't ", 'know.']:
+      for index, message in enumerate(['I ', "don't ", 'know.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
-              'done': message == 'know.',
+              'done': index == 2,
               'message': {
                 'role': 'assistant',
                 'content': message,
@@ -1008,12 +1033,12 @@ async def test_async_client_generate(httpserver: HTTPServer):
 async def test_async_client_generate_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['Because ', 'it ', 'is.']:
+      for index, message in enumerate(['Because ', 'it ', 'is.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
-              'done': message == 'is.',
+              'done': index == 2,
               'response': message,
             }
           )
@@ -1532,7 +1557,6 @@ def test_client_chat_with_think_level(httpserver: HTTPServer):
   assert response['message']['content'] == 'Hi there.'
   assert response['message']['thinking'] == 'Thinking deeply...'
 
-
 def _mock_generation_stream(httpserver: HTTPServer, method: str, ending: str):
   part = {'model': 'dummy', 'done': False}
   if method == 'chat':
@@ -1543,7 +1567,7 @@ def _mock_generation_stream(httpserver: HTTPServer, method: str, ending: str):
     del part['done']
 
   lines = [] if ending == 'empty' else [json.dumps(part)]
-  if ending in ('complete', 'complete_no_newline', 'error_after_done'):
+  if ending in ('complete_no_newline', 'error_after_done'):
     lines.append(json.dumps({**part, 'done': True}))
   if ending in ('server_error', 'error_after_done'):
     lines.append(json.dumps({'error': 'generation failed'}))
@@ -1558,7 +1582,7 @@ def _mock_generation_stream(httpserver: HTTPServer, method: str, ending: str):
 
 
 @pytest.mark.parametrize('method', ('chat', 'generate'))
-@pytest.mark.parametrize('ending', ('empty', 'missing_done', 'partial', 'complete', 'complete_no_newline', 'server_error', 'error_after_done', 'invalid_json', 'http_error', 'close'))
+@pytest.mark.parametrize('ending', ('empty', 'missing_done', 'complete_no_newline', 'server_error', 'error_after_done', 'invalid_json', 'http_error', 'close'))
 def test_client_generation_stream_end(httpserver: HTTPServer, method: str, ending: str):
   _mock_generation_stream(httpserver, method, ending)
   with Client(httpserver.url_for('/')) as client:
@@ -1570,7 +1594,7 @@ def test_client_generation_stream_end(httpserver: HTTPServer, method: str, endin
     if ending == 'close':
       stream.close()
       return
-    if ending in ('complete', 'complete_no_newline', 'error_after_done'):
+    if ending in ('complete_no_newline', 'error_after_done'):
       assert next(stream).done is True
       if ending != 'error_after_done':
         with pytest.raises(StopIteration):
@@ -1580,14 +1604,14 @@ def test_client_generation_stream_end(httpserver: HTTPServer, method: str, endin
       with pytest.raises(json.JSONDecodeError):
         next(stream)
     else:
-      message = 'generation failed' if ending in ('server_error', 'error_after_done', 'http_error') else 'Stream ended before receiving a final response'
+      message = 'generation failed' if ending in ('server_error', 'error_after_done', 'http_error') else 'without a final done record'
       with pytest.raises(ResponseError, match=message) as error:
         next(stream)
       assert error.value.status_code == (503 if ending == 'http_error' else -1)
 
 
 @pytest.mark.parametrize('method', ('chat', 'generate'))
-@pytest.mark.parametrize('ending', ('empty', 'missing_done', 'partial', 'complete', 'complete_no_newline', 'server_error', 'error_after_done', 'invalid_json', 'http_error', 'close'))
+@pytest.mark.parametrize('ending', ('empty', 'missing_done', 'complete_no_newline', 'server_error', 'error_after_done', 'invalid_json', 'http_error', 'close'))
 async def test_async_client_generation_stream_end(httpserver: HTTPServer, method: str, ending: str):
   _mock_generation_stream(httpserver, method, ending)
   async with AsyncClient(httpserver.url_for('/')) as client:
@@ -1599,7 +1623,7 @@ async def test_async_client_generation_stream_end(httpserver: HTTPServer, method
     if ending == 'close':
       await stream.aclose()
       return
-    if ending in ('complete', 'complete_no_newline', 'error_after_done'):
+    if ending in ('complete_no_newline', 'error_after_done'):
       assert (await stream.__anext__()).done is True
       if ending != 'error_after_done':
         with pytest.raises(StopAsyncIteration):
@@ -1609,7 +1633,7 @@ async def test_async_client_generation_stream_end(httpserver: HTTPServer, method
       with pytest.raises(json.JSONDecodeError):
         await stream.__anext__()
     else:
-      message = 'generation failed' if ending in ('server_error', 'error_after_done', 'http_error') else 'Stream ended before receiving a final response'
+      message = 'generation failed' if ending in ('server_error', 'error_after_done', 'http_error') else 'without a final done record'
       with pytest.raises(ResponseError, match=message) as error:
         await stream.__anext__()
       assert error.value.status_code == (503 if ending == 'http_error' else -1)

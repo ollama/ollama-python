@@ -197,13 +197,11 @@ class Client(BaseClient):
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
-            response = cls(**part)
-            if isinstance(response, (ChatResponse, GenerateResponse)) and response.done:
-              done = True
-            yield response
+            done = done or part.get('done') is True
+            yield cls(**part)
 
           if cls in (ChatResponse, GenerateResponse) and not done:
-            raise ResponseError('Stream ended before receiving a final response')
+            raise ResponseError('Response stream ended without a final done record')
 
       return inner()
 
@@ -824,13 +822,11 @@ class AsyncClient(BaseClient):
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
-            response = cls(**part)
-            if isinstance(response, (ChatResponse, GenerateResponse)) and response.done:
-              done = True
-            yield response
+            done = done or part.get('done') is True
+            yield cls(**part)
 
           if cls in (ChatResponse, GenerateResponse) and not done:
-            raise ResponseError('Stream ended before receiving a final response')
+            raise ResponseError('Response stream ended without a final done record')
 
       return inner()
 
