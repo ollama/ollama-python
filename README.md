@@ -36,6 +36,21 @@ print(response.message.content)
 
 See [_types.py](ollama/_types.py) for more information on the response types.
 
+### Model options
+
+Pass model parameters through `options`. For example, set the chat temperature:
+
+```python
+from ollama import chat
+
+response = chat(
+  model='gemma4',
+  messages=[{'role': 'user', 'content': 'Why is the sky blue?'}],
+  options={'temperature': 0.2},
+)
+print(response.message.content)
+```
+
 ## Streaming responses
 
 Response streaming can be enabled by setting `stream=True`.
