@@ -4,7 +4,21 @@ updates:
     directory: /
     schedule:
       interval: daily
-  - package-ecosystem: pip
+    groups:
+      github-actions-minor-patch:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: uv
     directory: /
     schedule:
       interval: daily
+    groups:
+      python-minor-patch:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
