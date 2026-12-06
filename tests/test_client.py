@@ -1557,6 +1557,7 @@ def test_client_chat_with_think_level(httpserver: HTTPServer):
   assert response['message']['content'] == 'Hi there.'
   assert response['message']['thinking'] == 'Thinking deeply...'
 
+
 def _mock_generation_stream(httpserver: HTTPServer, method: str, ending: str):
   part = {'model': 'dummy', 'done': False}
   if method == 'chat':
