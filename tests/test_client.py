@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from httpx import MockTransport
 from httpx import Response as httpxResponse
 from pydantic import BaseModel
 from pytest_httpserver import HTTPServer, URIPattern
@@ -58,6 +59,27 @@ async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete
   assert (await response.__anext__()).done is False
   with pytest.raises(ResponseError, match='without a final done record'):
     await response.__anext__()
+
+
+@pytest.mark.parametrize('client_type', [Client, AsyncClient])
+@pytest.mark.parametrize('voices', [None, ['default', 'male-french']])
+async def test_show_preserves_model_voices(client_type, voices):
+  def show_model(request):
+    assert request.method == 'POST'
+    assert request.url.path == '/api/show'
+    assert json.loads(request.content) == {'model': 'test-model'}
+    model_info = {'model_info': {}}
+    if voices is not None:
+      model_info['voices'] = voices
+    return httpxResponse(200, json=model_info)
+
+  client = client_type('http://localhost', transport=MockTransport(show_model))
+  if client_type is AsyncClient:
+    model_info = await client.show('test-model')
+  else:
+    model_info = client.show('test-model')
+
+  assert model_info.voices == voices
 
 
 def test_client_chat(httpserver: HTTPServer):
