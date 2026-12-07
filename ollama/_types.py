@@ -277,6 +277,12 @@ class GenerateResponse(BaseGenerateResponse):
   Response returned by generate requests.
   """
 
+  remote_model: Optional[str] = None
+  'Name of the upstream model, when reported by the server.'
+
+  remote_host: Optional[str] = None
+  'URL of the upstream Ollama host, when reported by the server.'
+
   response: Optional[str] = None
   'Response content. When streaming, this contains a fragment of the response.'
 
@@ -414,6 +420,12 @@ class ChatResponse(BaseGenerateResponse):
   """
   Response returned by chat requests.
   """
+
+  remote_model: Optional[str] = None
+  'Name of the upstream model, when reported by the server.'
+
+  remote_host: Optional[str] = None
+  'URL of the upstream Ollama host, when reported by the server.'
 
   message: Message
   'Response message.'
