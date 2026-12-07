@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from httpx import MockTransport
 from httpx import Response as httpxResponse
 from pydantic import BaseModel
 from pytest_httpserver import HTTPServer, URIPattern
@@ -1527,6 +1528,32 @@ def test_generate_think_annotation_matches_chat():
   assert inspect.signature(Client.generate).parameters['think'].annotation == expected
   assert inspect.signature(AsyncClient.chat).parameters['think'].annotation == expected
   assert inspect.signature(AsyncClient.generate).parameters['think'].annotation == expected
+
+
+@pytest.mark.parametrize('client_type', [Client, AsyncClient])
+async def test_list_preserves_selected_model_runner(client_type):
+  def handle(request):
+    assert (request.method, request.url.path) == ('GET', '/api/tags')
+    return httpxResponse(
+      200,
+      json={
+        'models': [
+          {'model': 'with-variants:latest', 'details': {'format': 'safetensors', 'runner': 'mlx'}},
+          {'model': 'older-model:latest', 'details': {'format': 'gguf'}},
+        ],
+      },
+    )
+
+  client = client_type(host='http://ollama.test', transport=MockTransport(handle))
+  if isinstance(client, AsyncClient):
+    async with client:
+      models = (await client.list()).models
+  else:
+    with client:
+      models = client.list().models
+
+  assert models[0].details.runner == 'mlx'
+  assert models[1].details.runner is None
 
 
 def test_client_chat_with_think_level(httpserver: HTTPServer):
