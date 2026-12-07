@@ -60,6 +60,35 @@ async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete
     await response.__anext__()
 
 
+@pytest.fixture(params=['pull', 'push', 'create'])
+def incomplete_progress_stream(httpserver: HTTPServer, request):
+  endpoint = request.param
+  statuses = {'pull': 'pulling manifest', 'push': 'pushing manifest', 'create': 'writing manifest'}
+  status = statuses[endpoint]
+  httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST').respond_with_data(json.dumps({'status': status}) + '\n', content_type='application/x-ndjson')
+  return endpoint, status
+
+
+def test_client_incomplete_progress_stream(httpserver: HTTPServer, incomplete_progress_stream):
+  endpoint, status = incomplete_progress_stream
+  kwargs = {'from_': 'base'} if endpoint == 'create' else {}
+  with Client(httpserver.url_for('/')) as client:
+    response = getattr(client, endpoint)('dummy', stream=True, **kwargs)
+    assert next(response).status == status
+    with pytest.raises(ResponseError, match='without a final success status'):
+      next(response)
+
+
+async def test_async_client_incomplete_progress_stream(httpserver: HTTPServer, incomplete_progress_stream):
+  endpoint, status = incomplete_progress_stream
+  kwargs = {'from_': 'base'} if endpoint == 'create' else {}
+  async with AsyncClient(httpserver.url_for('/')) as client:
+    response = await getattr(client, endpoint)('dummy', stream=True, **kwargs)
+    assert (await response.__anext__()).status == status
+    with pytest.raises(ResponseError, match='without a final success status'):
+      await response.__anext__()
+
+
 def test_client_chat(httpserver: HTTPServer):
   httpserver.expect_ordered_request(
     '/api/chat',
