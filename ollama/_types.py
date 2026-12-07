@@ -692,6 +692,9 @@ class SystemOneResponse(SubscriptableBaseModel):
   answers: Dict[str, SystemOneAnswer]
   usage: SystemOneUsage
 
+  prompt_eval_cached_count: Optional[int] = None
+  'Number of prompt tokens read from the cache, when reported by the server.'
+
 
 class RequestError(Exception):
   """
