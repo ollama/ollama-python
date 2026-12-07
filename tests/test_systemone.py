@@ -108,3 +108,18 @@ async def test_systemone_images(client_type, tmp_path):
   if inspect.isawaitable(response):
     response = await response
   assert response.answers['refund'].noul == 0.5
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('client_type', [ollama.Client, ollama.AsyncClient])
+async def test_systemone_runner(client_type):
+  def handle(request):
+    assert request.url.path == '/v1/systemone'
+    assert json.loads(request.content)['runner'] == 'mlx'
+    return httpx.Response(200, json={'model': 'decision-list', 'answers': {}, 'usage': {'input_tokens': 1, 'output_tokens': 0}})
+
+  client = client_type(transport=httpx.MockTransport(handle))
+  response = client.systemone('decision-list', 'See ticket', {'refund': {'type': 'noul', 'instructions': 'Refund?'}}, runner='mlx')
+  if inspect.isawaitable(response):
+    response = await response
+  assert response.model == 'decision-list'

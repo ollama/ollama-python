@@ -650,6 +650,8 @@ SystemOneQuestion = Annotated[Union[SystemOneChoiceQuestion, SystemOneNoulQuesti
 
 class SystemOneRequest(SubscriptableBaseModel):
   model: str
+  runner: Optional[str] = None
+  'Runner variant to select from the local model manifest list.'
   state: SystemOneContent
   images: Optional[Sequence[Image]] = None
   'Images shared by all questions; base64 PNG, JPEG, or WebP.'
