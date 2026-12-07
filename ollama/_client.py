@@ -1426,6 +1426,10 @@ def _parse_host(host: Optional[str]) -> str:
   'https://1.2.3.4:443'
   >>> _parse_host('https://1.2.3.4:56789')
   'https://1.2.3.4:56789'
+  >>> _parse_host('HTTPS://1.2.3.4')
+  'https://1.2.3.4:443'
+  >>> _parse_host('Http://1.2.3.4')
+  'http://1.2.3.4:80'
   >>> _parse_host('example.com')
   'http://example.com:11434'
   >>> _parse_host('example.com:56789')
@@ -1474,6 +1478,8 @@ def _parse_host(host: Optional[str]) -> str:
 
   host, port = host or '', 11434
   scheme, _, hostport = host.partition('://')
+  # URL schemes are case-insensitive (RFC 3986), so HTTPS://host is https://host
+  scheme = scheme.lower()
   if not hostport:
     scheme, hostport = 'http', host
   elif scheme == 'http':
