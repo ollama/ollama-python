@@ -14,8 +14,16 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
+      - name: Fetch the pinned Ollama response schema
+        run: |
+          ref=$(cat tests/openapi-ref)
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://raw.githubusercontent.com/ollama/ollama/$ref/docs/openapi.yaml" \
+            --output "$RUNNER_TEMP/ollama-openapi.yaml"
       - run: uvx hatch test -acp
         if: ${{ always() }}
+        env:
+          OLLAMA_OPENAPI_SPEC: ${{ runner.temp }}/ollama-openapi.yaml
   lint:
     runs-on: ubuntu-latest
     steps:
