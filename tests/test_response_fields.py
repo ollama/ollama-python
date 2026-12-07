@@ -70,7 +70,13 @@ def probes(spec, schema, path=(), seed=None):
   schema = resolve(spec, schema)
   if {'allOf', 'prefixItems', 'patternProperties'} & schema.keys():
     raise ValueError(f'Add a response sample for the schema at {field_name(path)}: {schema}')
-  if schema.get('properties'):
+  field_type = schema.get('type')
+  is_object = field_type in (None, 'object')
+  # Enums and explicit unions already specify the alternatives to sample.
+  if isinstance(field_type, list) and {'enum', 'oneOf', 'anyOf'}.isdisjoint(schema):
+    for member in field_type:
+      yield from probes(spec, {**schema, 'type': member}, path, seed)
+  elif is_object and schema.get('properties'):
     seed = dict(seed or {})
     children = {key: list(probes(spec, child, (*path, key), seed.get(key))) for key, child in schema['properties'].items()}
     for key in schema.get('required', []):
@@ -79,28 +85,29 @@ def probes(spec, schema, path=(), seed=None):
     for key, samples in children.items():
       for location, fragment, value in samples:
         yield location, {**seed, key: fragment}, value
-  elif schema.get('type') == 'array':
+  elif field_type == 'array':
     for location, fragment, value in probes(spec, schema['items'], (*path, 0), seed[0] if seed else None):
       yield location, [fragment], value
-  elif isinstance(schema.get('additionalProperties'), dict):
+  elif is_object and isinstance(schema.get('additionalProperties'), dict):
     for location, fragment, value in probes(spec, schema['additionalProperties'], (*path, 'example_key')):
       yield location, {'example_key': fragment}, value
   elif 'oneOf' in schema or 'anyOf' in schema:
     for variant in schema.get('oneOf', schema.get('anyOf', [])):
       yield from probes(spec, variant, path, seed)
   else:
+    name = path[-1] if path else None
     if 'enum' in schema:
       values = schema['enum']
-    elif schema.get('format') == 'date-time' or path[-1] in ('created_at', 'modified_at'):
+    elif field_type in (None, 'string') and (schema.get('format') == 'date-time' or name in ('created_at', 'modified_at')):
       values = ['2026-01-02T03:04:05Z']
-    elif path[-2:] == ('images', 0):
+    elif field_type in (None, 'string') and path[-2:] == ('images', 0):
       values = ['R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==']
-    elif path[-1] == 'done':
+    elif field_type in (None, 'boolean') and name == 'done':
       values = [True]  # A terminal NDJSON record must finish the stream.
-    elif schema.get('type') == 'object':
+    elif field_type == 'object':
       values = [{}] if schema.get('additionalProperties') is False else [seed or {'key': 'value'}]
     else:
-      values = SCALARS.get(schema.get('type'))
+      values = SCALARS.get(field_type)
       if values is None:
         raise ValueError(f'Add a response sample for {field_name(path)}: {schema}')
     for value in values:
@@ -191,6 +198,22 @@ async def test_new_stream_field_is_reported(spec):
   changed = deepcopy(spec)
   response_schema(changed, 'generate stream')['properties']['example_new_metric'] = {'type': 'integer'}
   assert (await response_gaps(changed, 'generate stream', Client))['example_new_metric'] == 'missing'
+
+
+@pytest.mark.parametrize(
+  ('schema', 'expected'),
+  [
+    ({'type': ['string', 'null']}, ['sample', None]),
+    ({'type': ['string', 'null'], 'format': 'date-time'}, ['2026-01-02T03:04:05Z', None]),
+    ({'type': ['string', 'null'], 'enum': ['ready']}, ['ready']),
+    (
+      {'type': ['object', 'null'], 'properties': {'items': {'type': ['array', 'null'], 'items': {'type': 'string'}}}},
+      [{'items': ['sample']}, {'items': None}, None],
+    ),
+  ],
+)
+def test_nullable_field_samples(schema, expected):
+  assert [payload for _, payload, _ in probes({}, schema, ('field',))] == expected
 
 
 if __name__ == '__main__':
