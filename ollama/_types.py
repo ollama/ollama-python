@@ -581,6 +581,9 @@ class ShowResponse(SubscriptableBaseModel):
 
   capabilities: Optional[List[str]] = None
 
+  voices: Optional[List[str]] = None
+  'Supported voices for speech generation, when reported by Ollama.'
+
 
 class ProcessResponse(SubscriptableBaseModel):
   class Model(SubscriptableBaseModel):
