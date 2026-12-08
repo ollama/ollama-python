@@ -1500,8 +1500,8 @@ def _parse_host(host: Optional[str]) -> str:
   """
 
   host, port = host or '', 11434
-  scheme, _, hostport = host.partition('://')
-  if not hostport:
+  scheme, sep, hostport = host.partition('://')
+  if not sep:
     scheme, hostport = 'http', host
   elif scheme == 'http':
     port = 80
@@ -1510,7 +1510,10 @@ def _parse_host(host: Optional[str]) -> str:
 
   split = urllib.parse.urlsplit(f'{scheme}://{hostport}')
   host = split.hostname or '127.0.0.1'
-  port = split.port or port
+  port = port if split.port is None else split.port
+  auth = ''
+  if split.username is not None:
+    auth = split.username + (f':{split.password}' if split.password is not None else '') + '@'
 
   try:
     if isinstance(ipaddress.ip_address(host), ipaddress.IPv6Address):
@@ -1520,6 +1523,6 @@ def _parse_host(host: Optional[str]) -> str:
     ...
 
   if path := split.path.strip('/'):
-    return f'{scheme}://{host}:{port}/{path}'
+    return f'{scheme}://{auth}{host}:{port}/{path}'
 
-  return f'{scheme}://{host}:{port}'
+  return f'{scheme}://{auth}{host}:{port}'
