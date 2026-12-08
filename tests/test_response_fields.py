@@ -1,4 +1,4 @@
-"""Replay documented response fields through the public clients.
+"""Check that the Python clients preserve response fields documented in Ollama's OpenAPI spec.
 
 To run locally, set OLLAMA_OPENAPI_SPEC to docs/openapi.yaml from the Ollama
 commit in tests/openapi-ref, then run pytest tests/test_response_fields.py.
@@ -23,7 +23,7 @@ TOKEN = {'token': 'x', 'logprob': -0.5}
 LOGPROBS = [{**TOKEN, 'top_logprobs': [TOKEN]}]
 SEEDS = {
   'show': {'model_info': {'general.architecture': 'test'}, 'details': {'family': 'test'}},
-  'list': {'models': [{}]},
+  'list': {'models': []},  # The SDK requires models even when the spec does not.
   'chat': {'done': True, 'message': {'role': 'assistant', 'tool_calls': [{'function': {'name': 'lookup', 'arguments': {'city': 'Paris'}}}]}, 'logprobs': LOGPROBS},
   'generate': {'done': True, 'logprobs': LOGPROBS},
 }
@@ -67,7 +67,7 @@ def field_name(path):
 def probes(spec, schema, path=(), seed=None):
   """Yield a field path, a reply containing it, and the value the SDK should expose."""
   schema = resolve(spec, schema)
-  if {'allOf', 'prefixItems', 'patternProperties'} & schema.keys():
+  if {'allOf', 'prefixItems', 'patternProperties'} & schema.keys() or isinstance(schema.get('additionalProperties'), dict):
     raise ValueError(f'Add a response sample for the schema at {field_name(path)}: {schema}')
   field_type = schema.get('type')
   is_object = field_type in (None, 'object')
@@ -87,9 +87,6 @@ def probes(spec, schema, path=(), seed=None):
   elif field_type == 'array':
     for location, fragment, value in probes(spec, schema['items'], (*path, 0), seed[0] if seed else None):
       yield location, [fragment], value
-  elif is_object and isinstance(schema.get('additionalProperties'), dict):
-    for location, fragment, value in probes(spec, schema['additionalProperties'], (*path, 'example_key')):
-      yield location, {'example_key': fragment}, value
   elif 'oneOf' in schema or 'anyOf' in schema:
     for variant in schema.get('oneOf', schema.get('anyOf', [])):
       yield from probes(spec, variant, path, seed)
@@ -193,10 +190,11 @@ async def test_response_fields(spec, case, client_type):
 
 
 @pytest.mark.anyio
-async def test_new_stream_field_is_reported(spec):
+@pytest.mark.parametrize('case', ['list', 'generate stream'])
+async def test_new_response_field_is_reported(spec, case):
   changed = deepcopy(spec)
-  response_schema(changed, 'generate stream')['properties']['example_new_metric'] = {'type': 'integer'}
-  assert (await response_gaps(changed, 'generate stream', Client))['example_new_metric'] == 'missing'
+  response_schema(changed, case)['properties']['example_new_metric'] = {'type': 'integer'}
+  assert (await response_gaps(changed, case, Client))['example_new_metric'] == 'missing'
 
 
 @pytest.mark.parametrize(
