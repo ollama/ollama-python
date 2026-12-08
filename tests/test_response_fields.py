@@ -61,6 +61,7 @@ def response_schema(spec, case):
 
 
 def field_name(path):
+  # ('models', 0, 'size') becomes 'models[].size'.
   return ''.join('[]' if key == 0 else f'.{key}' for key in path).lstrip('.')
 
 
