@@ -32,19 +32,19 @@ CASES = ['show', 'list', 'chat', 'generate', 'chat stream', 'generate stream']
 SCALARS = {'string': ['sample'], 'integer': [37, 0], 'number': [-0.5], 'boolean': [True, False], 'null': [None]}
 
 # Each exception names the exact response and field. Remove it when support lands.
-CACHE = {'prompt_eval_cached_count': 'missing'}  # ollama/ollama-python#773
-TOKEN_BYTES = {'logprobs[].bytes[]': 'missing', 'logprobs[].top_logprobs[].bytes[]': 'missing'}  # ollama/ollama-python#750
-MESSAGE = {
+CACHE_GAPS = {'prompt_eval_cached_count': 'missing'}  # ollama/ollama-python#773
+TOKEN_BYTES_GAPS = {'logprobs[].bytes[]': 'missing', 'logprobs[].top_logprobs[].bytes[]': 'missing'}  # ollama/ollama-python#750
+MESSAGE_GAPS = {
   'message.tool_calls[].function.description': 'missing',  # SDK tool calls retain the function name and arguments.
   'message.images[]': 'model_type',  # Message.images expects wrapped Image objects on input.
 }
 KNOWN_GAPS = {
   'show': dict.fromkeys(('parser', 'renderer', 'template_source', 'thinking.values[]', 'thinking.default'), 'missing'),  # ShowResponse omits these rendering and thinking fields.
   'list': dict.fromkeys(('models[].remote_host', 'models[].remote_model'), 'missing'),  # ListResponse.Model omits the remote model metadata.
-  'chat': {**CACHE, **TOKEN_BYTES, **MESSAGE},
-  'generate': {**CACHE, **TOKEN_BYTES},
-  'chat stream': MESSAGE,
-  'generate stream': CACHE,
+  'chat': {**CACHE_GAPS, **TOKEN_BYTES_GAPS, **MESSAGE_GAPS},
+  'generate': {**CACHE_GAPS, **TOKEN_BYTES_GAPS},
+  'chat stream': MESSAGE_GAPS,
+  'generate stream': CACHE_GAPS,
 }
 
 
