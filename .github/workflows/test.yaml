@@ -17,6 +17,10 @@ jobs:
       - name: Fetch the pinned Ollama response schema
         run: |
           ref=$(cat tests/openapi-ref)
+          if [[ ! "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "tests/openapi-ref must contain a full 40-character lowercase commit SHA." >&2
+            exit 1
+          fi
           curl --fail --silent --show-error --location --retry 3 \
             "https://raw.githubusercontent.com/ollama/ollama/$ref/docs/openapi.yaml" \
             --output "$RUNNER_TEMP/ollama-openapi.yaml"
