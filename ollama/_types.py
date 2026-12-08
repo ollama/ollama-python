@@ -163,26 +163,35 @@ class Image(BaseModel):
 
   @model_serializer
   def serialize_model(self):
-    if isinstance(self.value, (Path, bytes)):
-      return b64encode(self.value.read_bytes() if isinstance(self.value, Path) else self.value).decode()
+    if isinstance(self.value, bytes):
+      return b64encode(self.value).decode()
+
+    if isinstance(self.value, Path):
+      return b64encode(self.value.read_bytes()).decode()
 
     if isinstance(self.value, str):
+      # First, try to treat as a file path
       try:
-        if Path(self.value).exists():
-          return b64encode(Path(self.value).read_bytes()).decode()
-      except Exception:
-        # Long base64 string can't be wrapped in Path, so try to treat as base64 string
+        with open(self.value, 'rb') as f:
+          return b64encode(f.read()).decode()
+      except (OSError, IOError, ValueError, FileNotFoundError, PermissionError):
+        # File doesn't exist, is inaccessible, or path is invalid
         pass
 
-      # String might be a file path, but might not exist
-      if self.value.split('.')[-1].lower() in ('png', 'jpg', 'jpeg', 'webp'):
+      # If extension looks like an image file, treat as a path that must exist
+      ext = self.value.split('.')[-1].lower()
+      if ext in ('png', 'jpg', 'jpeg', 'webp'):
         raise ValueError(f'File {self.value} does not exist')
 
+      # Try to decode as base64
       try:
-        # Try to decode to check if it's already base64
         b64decode(self.value)
         return self.value
       except Exception:
+        # Last resort: if it looks like it could be a file path, give that error
+        # Windows paths might not have extensions, so check for path separators
+        if '\\' in self.value or '/' in self.value:
+          raise ValueError(f'File {self.value} does not exist')
         raise ValueError('Invalid image data, expected base64 string or path to image file') from Exception
 
 

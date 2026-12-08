@@ -145,7 +145,7 @@ class Client(BaseClient):
       return r
     except httpx.HTTPStatusError as e:
       raise ResponseError(e.response.text, e.response.status_code) from None
-    except httpx.ConnectError:
+    except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError):
       raise ConnectionError(CONNECTION_ERROR_MESSAGE) from None
 
   @overload
@@ -765,7 +765,7 @@ class AsyncClient(BaseClient):
       return r
     except httpx.HTTPStatusError as e:
       raise ResponseError(e.response.text, e.response.status_code) from None
-    except httpx.ConnectError:
+    except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError):
       raise ConnectionError(CONNECTION_ERROR_MESSAGE) from None
 
   @overload

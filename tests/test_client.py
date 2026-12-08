@@ -461,12 +461,16 @@ def test_client_generate_images(httpserver: HTTPServer):
 
   client = Client(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile() as temp:
+  with tempfile.NamedTemporaryFile(delete=False) as temp:
     temp.write(PNG_BYTES)
     temp.flush()
-    response = client.generate('dummy', 'Why is the sky blue?', images=[temp.name])
-    assert response['model'] == 'dummy'
-    assert response['response'] == 'Because it is.'
+    temp_path = temp.name
+  # File is closed now, can be read on Windows
+  response = client.generate('dummy', 'Why is the sky blue?', images=[temp_path])
+  assert response['model'] == 'dummy'
+  assert response['response'] == 'Because it is.'
+  # Clean up
+  Path(temp_path).unlink()
 
 
 def test_client_generate_format_json(httpserver: HTTPServer):
@@ -851,9 +855,13 @@ def test_client_create_blob(httpserver: HTTPServer):
 
   client = Client(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile() as blob:
-    response = client.create_blob(blob.name)
-    assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  with tempfile.NamedTemporaryFile(delete=False) as blob:
+    blob_path = blob.name
+  # File is closed now, can be read on Windows
+  response = client.create_blob(blob_path)
+  assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  # Clean up
+  Path(blob_path).unlink()
 
 
 def test_client_create_blob_exists(httpserver: HTTPServer):
@@ -861,9 +869,13 @@ def test_client_create_blob_exists(httpserver: HTTPServer):
 
   client = Client(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile() as blob:
-    response = client.create_blob(blob.name)
-    assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  with tempfile.NamedTemporaryFile(delete=False) as blob:
+    blob_path = blob.name
+  # File is closed now, can be read on Windows
+  response = client.create_blob(blob_path)
+  assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  # Clean up
+  Path(blob_path).unlink()
 
 
 def test_client_delete(httpserver: HTTPServer):
@@ -1056,12 +1068,16 @@ async def test_async_client_generate_images(httpserver: HTTPServer):
 
   client = AsyncClient(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile() as temp:
+  with tempfile.NamedTemporaryFile(delete=False) as temp:
     temp.write(PNG_BYTES)
     temp.flush()
-    response = await client.generate('dummy', 'Why is the sky blue?', images=[temp.name])
-    assert response['model'] == 'dummy'
-    assert response['response'] == 'Because it is.'
+    temp_path = temp.name
+  # File is closed now, can be read on Windows
+  response = await client.generate('dummy', 'Why is the sky blue?', images=[temp_path])
+  assert response['model'] == 'dummy'
+  assert response['response'] == 'Because it is.'
+  # Clean up
+  Path(temp_path).unlink()
 
 
 async def test_async_client_pull(httpserver: HTTPServer):
@@ -1228,9 +1244,13 @@ async def test_async_client_create_blob(httpserver: HTTPServer):
 
   client = AsyncClient(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile() as blob:
-    response = await client.create_blob(blob.name)
-    assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  with tempfile.NamedTemporaryFile(delete=False) as blob:
+    blob_path = blob.name
+  # File is closed now, can be read on Windows
+  response = await client.create_blob(blob_path)
+  assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  # Clean up
+  Path(blob_path).unlink()
 
 
 async def test_async_client_create_blob_exists(httpserver: HTTPServer):
@@ -1238,9 +1258,13 @@ async def test_async_client_create_blob_exists(httpserver: HTTPServer):
 
   client = AsyncClient(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile() as blob:
-    response = await client.create_blob(blob.name)
-    assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  with tempfile.NamedTemporaryFile(delete=False) as blob:
+    blob_path = blob.name
+  # File is closed now, can be read on Windows
+  response = await client.create_blob(blob_path)
+  assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  # Clean up
+  Path(blob_path).unlink()
 
 
 async def test_async_client_delete(httpserver: HTTPServer):
