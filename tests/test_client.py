@@ -1030,13 +1030,22 @@ async def test_async_client_generate(httpserver: HTTPServer):
   assert response['response'] == 'Because it is.'
 
 
-async def test_async_client_generate_preserves_final_eval_count(httpserver: HTTPServer):
+async def test_async_client_generate_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
-    chunks = [
-      {'model': 'dummy', 'response': 'Because ', 'done': False},
-      {'model': 'dummy', 'response': 'it is.', 'done': True, 'eval_count': 37},
-    ]
-    return Response((json.dumps(chunk) + '\n' for chunk in chunks), content_type='application/x-ndjson')
+    def generate():
+      for index, message in enumerate(['Because ', 'it ', 'is.']):
+        yield (
+          json.dumps(
+            {
+              'model': 'dummy',
+              'done': index == 2,
+              'response': message,
+            }
+          )
+          + '\n'
+        )
+
+    return Response(generate())
 
   httpserver.expect_ordered_request(
     '/api/generate',
@@ -1049,14 +1058,27 @@ async def test_async_client_generate_preserves_final_eval_count(httpserver: HTTP
   ).respond_with_handler(stream_handler)
 
   client = AsyncClient(httpserver.url_for('/'))
+  response = await client.generate('dummy', 'Why is the sky blue?', stream=True)
+
+  it = iter(['Because ', 'it ', 'is.'])
+  async for part in response:
+    assert part['model'] == 'dummy'
+    assert part['response'] == next(it)
+
+
+async def test_async_client_generate_preserves_final_eval_count(httpserver: HTTPServer):
+  chunks = '{"done":false,"response":"partial"}\n{"done":true,"eval_count":37}\n'
+  httpserver.expect_ordered_request('/api/generate', method='POST').respond_with_data(chunks, content_type='application/x-ndjson')
+
+  client = AsyncClient(httpserver.url_for('/'))
   try:
-    response = await client.generate('dummy', 'Why is the sky blue?', stream=True)
+    response = await client.generate('dummy', stream=True)
     first, final = [part async for part in response]
   finally:
     await client.close()
 
-  assert (first.model, first.response, first.done) == ('dummy', 'Because ', False)
-  assert (final.model, final.response, final.done) == ('dummy', 'it is.', True)
+  assert first.done is False
+  assert final.done is True
   # Guard against losing eval_count when the final chunk follows a partial chunk.
   assert final.eval_count == 37
 
