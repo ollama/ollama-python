@@ -65,7 +65,7 @@ def field_name(path):
   return ''.join('[]' if key == 0 else f'.{key}' for key in path).lstrip('.')
 
 
-def probes(spec, schema, path=(), seed=None):
+def response_field_samples(spec, schema, path=(), seed=None):
   """Yield a field path, a reply containing it, and the value the SDK should expose."""
   schema = resolve(spec, schema)
   if {'allOf', 'prefixItems', 'patternProperties'} & schema.keys() or isinstance(schema.get('additionalProperties'), dict):
@@ -76,18 +76,18 @@ def probes(spec, schema, path=(), seed=None):
   # Enums and explicit unions already specify the alternatives to sample.
   if isinstance(field_type, list) and {'enum', 'oneOf', 'anyOf'}.isdisjoint(schema):
     for member in field_type:
-      yield from probes(spec, {**schema, 'type': member}, path, seed)
+      yield from response_field_samples(spec, {**schema, 'type': member}, path, seed)
   elif is_object and schema.get('properties'):
     seed = seed or {}
     for key, child in schema['properties'].items():
-      for location, fragment, value in probes(spec, child, (*path, key), seed.get(key)):
+      for location, fragment, value in response_field_samples(spec, child, (*path, key), seed.get(key)):
         yield location, {**seed, key: fragment}, value
   elif field_type == 'array':
-    for location, fragment, value in probes(spec, schema['items'], (*path, 0), seed[0] if seed else None):
+    for location, fragment, value in response_field_samples(spec, schema['items'], (*path, 0), seed[0] if seed else None):
       yield location, [fragment], value
   elif 'oneOf' in schema or 'anyOf' in schema:
     for variant in schema.get('oneOf', schema.get('anyOf', [])):
-      yield from probes(spec, variant, path, seed)
+      yield from response_field_samples(spec, variant, path, seed)
   else:
     name = path[-1] if path else None
     if 'enum' in schema:
@@ -124,7 +124,7 @@ def response_gaps(spec, case):
   kwargs = {'stream': stream} if method in ('chat', 'generate') else {}
   gaps = {}
   try:
-    for path, payload, expected in probes(spec, response_schema(spec, case), seed=SEEDS[method]):
+    for path, payload, expected in response_field_samples(spec, response_schema(spec, case), seed=SEEDS[method]):
       name = field_name(path)
       http_response = httpx.Response(200, content=f'{json.dumps(payload)}\n', headers={'content-type': media})
       try:
@@ -189,4 +189,4 @@ def test_new_response_field_is_reported(spec, case):
   ],
 )
 def test_nullable_field_samples(schema, expected):
-  assert [payload for _, payload, _ in probes({}, schema, ('field',))] == expected
+  assert [payload for _, payload, _ in response_field_samples({}, schema, ('field',))] == expected
