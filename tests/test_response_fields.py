@@ -6,7 +6,6 @@ commit in tests/openapi-ref, then run pytest tests/test_response_fields.py.
 
 import json
 import os
-import sys
 from copy import deepcopy
 from functools import reduce
 from operator import getitem
@@ -214,13 +213,3 @@ async def test_new_stream_field_is_reported(spec):
 )
 def test_nullable_field_samples(schema, expected):
   assert [payload for _, payload, _ in probes({}, schema, ('field',))] == expected
-
-
-if __name__ == '__main__':
-  # The weekly job compares this inventory before proposing a new spec pin.
-  document = yaml.safe_load(Path(sys.argv[1]).read_bytes())
-  inventory = []
-  for scenario in CASES:
-    for path, _, value in probes(document, response_schema(document, scenario), seed=SEEDS[scenario.split()[0]]):
-      inventory.append(json.dumps([scenario, path, value], sort_keys=True))
-  print('\n'.join(sorted(inventory)))
