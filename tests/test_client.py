@@ -61,6 +61,24 @@ async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete
     await response.__anext__()
 
 
+def test_client_show_verbose(httpserver: HTTPServer):
+  tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
+  httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})
+
+  response = Client(httpserver.url_for('/')).show('dummy', verbose=True)
+  assert response.tensors is not None
+  assert response.tensors[0].model_dump() == tensor
+
+
+async def test_async_client_show_verbose(httpserver: HTTPServer):
+  tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
+  httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})
+
+  response = await AsyncClient(httpserver.url_for('/')).show('dummy', verbose=True)
+  assert response.tensors is not None
+  assert response.tensors[0].model_dump() == tensor
+
+
 @pytest.mark.parametrize('client_type', [Client, AsyncClient])
 @pytest.mark.parametrize('voices', [None, ['default', 'male-french']])
 async def test_show_preserves_model_voices(client_type, voices):
@@ -80,6 +98,22 @@ async def test_show_preserves_model_voices(client_type, voices):
     model_info = client.show('test-model')
 
   assert model_info.voices == voices
+
+
+@pytest.mark.parametrize('input_', [{'text': 'describe', 'image': PNG_BASE64}, ['plain text', {'text': 'describe', 'image': PNG_BASE64}]])
+def test_client_embed_multimodal(httpserver: HTTPServer, input_):
+  httpserver.expect_ordered_request('/api/embed', method='POST', json={'model': 'dummy', 'input': input_}).respond_with_json({'model': 'dummy', 'embeddings': [[0.25]]})
+
+  response = Client(httpserver.url_for('/')).embed('dummy', input=input_)
+  assert response.embeddings == [[0.25]]
+
+
+async def test_async_client_embed_multimodal(httpserver: HTTPServer):
+  input_ = {'text': 'describe', 'image': PNG_BASE64}
+  httpserver.expect_ordered_request('/api/embed', method='POST', json={'model': 'dummy', 'input': input_}).respond_with_json({'model': 'dummy', 'embeddings': [[0.25]]})
+
+  response = await AsyncClient(httpserver.url_for('/')).embed('dummy', input=input_)
+  assert response.embeddings == [[0.25]]
 
 
 def test_client_chat(httpserver: HTTPServer):
@@ -856,6 +890,9 @@ def test_client_create_with_parameters_roundtrip(httpserver: HTTPServer):
       'system': '\nUse\nmultiline\nstrings.\n',
       'parameters': {'stop': ['[INST]', '[/INST]', '<<SYS>>', '<</SYS>>'], 'pi': 3.14159},
       'messages': [{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
+      'renderer': 'gemma4',
+      'parser': 'gemma4',
+      'capabilities': ['completion', 'tools'],
       'stream': False,
     },
   ).respond_with_json({'status': 'success'})
@@ -873,6 +910,9 @@ def test_client_create_with_parameters_roundtrip(httpserver: HTTPServer):
       system='\nUse\nmultiline\nstrings.\n',
       parameters={'stop': ['[INST]', '[/INST]', '<<SYS>>', '<</SYS>>'], 'pi': 3.14159},
       messages=[{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
+      renderer='gemma4',
+      parser='gemma4',
+      capabilities=['completion', 'tools'],
       stream=False,
     )
     assert response['status'] == 'success'
@@ -1235,6 +1275,9 @@ async def test_async_client_create_with_parameters_roundtrip(httpserver: HTTPSer
       'system': '\nUse\nmultiline\nstrings.\n',
       'parameters': {'stop': ['[INST]', '[/INST]', '<<SYS>>', '<</SYS>>'], 'pi': 3.14159},
       'messages': [{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
+      'renderer': 'gemma4',
+      'parser': 'gemma4',
+      'capabilities': ['completion', 'tools'],
       'stream': False,
     },
   ).respond_with_json({'status': 'success'})
@@ -1252,6 +1295,9 @@ async def test_async_client_create_with_parameters_roundtrip(httpserver: HTTPSer
       system='\nUse\nmultiline\nstrings.\n',
       parameters={'stop': ['[INST]', '[/INST]', '<<SYS>>', '<</SYS>>'], 'pi': 3.14159},
       messages=[{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
+      renderer='gemma4',
+      parser='gemma4',
+      capabilities=['completion', 'tools'],
       stream=False,
     )
     assert response['status'] == 'success'
