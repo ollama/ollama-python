@@ -151,6 +151,8 @@ def response_gaps(spec, case):
 @pytest.fixture(scope='module')
 def spec():
   if not (path := os.getenv('OLLAMA_OPENAPI_SPEC')):
+    if os.getenv('CI'):
+      pytest.fail('Set OLLAMA_OPENAPI_SPEC in CI to the schema pinned in tests/openapi-ref.', pytrace=False)
     pytest.skip('set OLLAMA_OPENAPI_SPEC to run the pinned response-field checks')
   return yaml.safe_load(Path(path).read_bytes())
 
@@ -185,5 +187,4 @@ def test_new_response_field_is_reported(spec, case):
   ],
 )
 def test_nullable_field_samples(schema, expected):
-  # Nullable type lists used to raise TypeError in SCALARS.get() (ollama/ollama-python#842).
   assert [payload for _, payload, _ in response_field_samples({}, schema, ('field',))] == expected
