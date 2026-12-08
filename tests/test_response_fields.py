@@ -18,7 +18,6 @@ from pydantic import ValidationError
 
 from ollama import Client
 
-# Minimal surrounding data required by the public models when probing one field.
 TOKEN = {'token': 'x', 'logprob': -0.5}
 LOGPROBS = [{**TOKEN, 'top_logprobs': [TOKEN]}]
 SEEDS = {
@@ -31,16 +30,15 @@ ROUTES = {'show': ('post', '/api/show'), 'list': ('get', '/api/tags'), 'chat': (
 CASES = ['show', 'list', 'chat', 'generate', 'chat stream', 'generate stream']
 SCALARS = {'string': ['sample'], 'integer': [37, 0], 'number': [-0.5], 'boolean': [True, False], 'null': [None]}
 
-# Each exception names the exact response and field. Remove it when support lands.
 CACHE_GAPS = {'prompt_eval_cached_count': 'missing'}  # ollama/ollama-python#773
 TOKEN_BYTES_GAPS = {'logprobs[].bytes[]': 'missing', 'logprobs[].top_logprobs[].bytes[]': 'missing'}  # ollama/ollama-python#750
 MESSAGE_GAPS = {
-  'message.tool_calls[].function.description': 'missing',  # SDK tool calls retain the function name and arguments.
+  'message.tool_calls[].function.description': 'missing',
   'message.images[]': 'model_type',  # Message.images expects wrapped Image objects on input.
 }
 KNOWN_GAPS = {
-  'show': dict.fromkeys(('parser', 'renderer', 'template_source', 'thinking.values[]', 'thinking.default'), 'missing'),  # ShowResponse omits these rendering and thinking fields.
-  'list': dict.fromkeys(('models[].remote_host', 'models[].remote_model'), 'missing'),  # ListResponse.Model omits the remote model metadata.
+  'show': dict.fromkeys(('parser', 'renderer', 'template_source', 'thinking.values[]', 'thinking.default'), 'missing'),
+  'list': dict.fromkeys(('models[].remote_host', 'models[].remote_model'), 'missing'),
   'chat': {**CACHE_GAPS, **TOKEN_BYTES_GAPS, **MESSAGE_GAPS},
   'generate': {**CACHE_GAPS, **TOKEN_BYTES_GAPS},
   'chat stream': MESSAGE_GAPS,
@@ -72,8 +70,6 @@ def response_field_samples(spec, schema, path=(), seed=None):
     raise ValueError(f'Add a response sample for the schema at {field_name(path)}: {schema}')
   field_type = schema.get('type')
   is_object = field_type in (None, 'object')
-  # Nullable type lists used to raise TypeError in SCALARS.get() (ollama/ollama-python#842).
-  # Enums and explicit unions already specify the alternatives to sample.
   if isinstance(field_type, list) and {'enum', 'oneOf', 'anyOf'}.isdisjoint(schema):
     for member in field_type:
       yield from response_field_samples(spec, {**schema, 'type': member}, path, seed)
@@ -95,7 +91,7 @@ def response_field_samples(spec, schema, path=(), seed=None):
     elif field_type in (None, 'string') and (schema.get('format') == 'date-time' or name in ('created_at', 'modified_at')):
       values = ['2026-01-02T03:04:05Z']
     elif field_type in (None, 'boolean') and name == 'done':
-      values = [True]  # A terminal NDJSON record must finish the stream.
+      values = [True]
     elif field_type == 'object':
       values = [seed or {'key': 'value'}]
     else:
@@ -189,4 +185,5 @@ def test_new_response_field_is_reported(spec, case):
   ],
 )
 def test_nullable_field_samples(schema, expected):
+  # Nullable type lists used to raise TypeError in SCALARS.get() (ollama/ollama-python#842).
   assert [payload for _, payload, _ in response_field_samples({}, schema, ('field',))] == expected
