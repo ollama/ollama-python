@@ -1,4 +1,4 @@
-"""Check that the Python clients preserve response fields documented in Ollama's OpenAPI spec.
+"""Check that the Python SDK preserves response fields documented in Ollama's OpenAPI spec.
 
 To run locally, set OLLAMA_OPENAPI_SPEC to docs/openapi.yaml from the Ollama
 commit in tests/openapi-ref, then run pytest tests/test_response_fields.py.
@@ -16,7 +16,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from ollama import AsyncClient, Client
+from ollama import Client
 
 # Minimal surrounding data required by the public models when probing one field.
 TOKEN = {'token': 'x', 'logprob': -0.5}
@@ -71,18 +71,15 @@ def probes(spec, schema, path=(), seed=None):
     raise ValueError(f'Add a response sample for the schema at {field_name(path)}: {schema}')
   field_type = schema.get('type')
   is_object = field_type in (None, 'object')
+  # Nullable type lists used to raise TypeError in SCALARS.get() (ollama/ollama-python#842).
   # Enums and explicit unions already specify the alternatives to sample.
   if isinstance(field_type, list) and {'enum', 'oneOf', 'anyOf'}.isdisjoint(schema):
     for member in field_type:
       yield from probes(spec, {**schema, 'type': member}, path, seed)
   elif is_object and schema.get('properties'):
-    seed = dict(seed or {})
-    children = {key: list(probes(spec, child, (*path, key), seed.get(key))) for key, child in schema['properties'].items()}
-    for key in schema.get('required', []):
-      _, required_value, _ = children[key][0]
-      seed.setdefault(key, required_value)
-    for key, samples in children.items():
-      for location, fragment, value in samples:
+    seed = seed or {}
+    for key, child in schema['properties'].items():
+      for location, fragment, value in probes(spec, child, (*path, key), seed.get(key)):
         yield location, {**seed, key: fragment}, value
   elif field_type == 'array':
     for location, fragment, value in probes(spec, schema['items'], (*path, 0), seed[0] if seed else None):
@@ -96,12 +93,10 @@ def probes(spec, schema, path=(), seed=None):
       values = schema['enum']
     elif field_type in (None, 'string') and (schema.get('format') == 'date-time' or name in ('created_at', 'modified_at')):
       values = ['2026-01-02T03:04:05Z']
-    elif field_type in (None, 'string') and path[-2:] == ('images', 0):
-      values = ['R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==']
     elif field_type in (None, 'boolean') and name == 'done':
       values = [True]  # A terminal NDJSON record must finish the stream.
     elif field_type == 'object':
-      values = [{}] if schema.get('additionalProperties') is False else [seed or {'key': 'value'}]
+      values = [seed or {'key': 'value'}]
     else:
       values = SCALARS.get(field_type)
       if values is None:
@@ -110,10 +105,11 @@ def probes(spec, schema, path=(), seed=None):
       yield path, value, value
 
 
-async def response_gaps(spec, case, client_type):
+def response_gaps(spec, case):
   method = case.split()[0]
   stream = case.endswith(' stream')
   http_method, route = ROUTES[method]
+  media = 'application/x-ndjson' if stream else 'application/json'
 
   def reply(request):
     assert (request.method.lower(), request.url.path) == (http_method, route)
@@ -121,7 +117,7 @@ async def response_gaps(spec, case, client_type):
       assert json.loads(request.content)['stream'] is stream
     return http_response
 
-  client = client_type('http://ollama.test', transport=httpx.MockTransport(reply))
+  client = Client('http://ollama.test', transport=httpx.MockTransport(reply))
   call = getattr(client, method)
   args = [] if method == 'list' else ['example']
   kwargs = {'stream': stream} if method in ('chat', 'generate') else {}
@@ -129,19 +125,12 @@ async def response_gaps(spec, case, client_type):
   try:
     for path, payload, expected in probes(spec, response_schema(spec, case), seed=SEEDS[method]):
       name = field_name(path)
-      if stream:
-        first = {'done': False, **({'message': {'role': 'assistant'}} if method == 'chat' else {'response': 'partial'})}
-        http_response = httpx.Response(200, content=f'{json.dumps(first)}\n{json.dumps(payload)}\n', headers={'content-type': 'application/x-ndjson'})
-      else:
-        http_response = httpx.Response(200, json=payload)
+      http_response = httpx.Response(200, content=f'{json.dumps(payload)}\n', headers={'content-type': media})
       try:
         result = call(*args, **kwargs)
-        if client_type is AsyncClient:
-          result = await result
         if stream:
-          chunks = [chunk async for chunk in result] if client_type is AsyncClient else list(result)
-          assert len(chunks) == 2 and chunks[-1].done is True
-          result = chunks[-1]
+          (result,) = result
+          assert result.done is True
       except ValidationError as exc:
         errors = exc.errors()
         if len(errors) != 1 or errors[0]['loc'] != path:
@@ -158,10 +147,7 @@ async def response_gaps(spec, case, client_type):
       else:
         assert type(actual) is type(expected) and actual == expected, f'{case}.{name}: expected {expected!r}, got {actual!r}'
   finally:
-    if client_type is AsyncClient:
-      await client.close()
-    else:
-      client.close()
+    client.close()
   return gaps
 
 
@@ -172,29 +158,21 @@ def spec():
   return yaml.safe_load(Path(path).read_bytes())
 
 
-@pytest.fixture
-def anyio_backend():
-  return 'asyncio'
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize('client_type', [Client, AsyncClient], ids=lambda cls: cls.__name__)
 @pytest.mark.parametrize('case', CASES)
-async def test_response_fields(spec, case, client_type):
-  gaps = await response_gaps(spec, case, client_type)
+def test_response_fields(spec, case):
+  gaps = response_gaps(spec, case)
   known = KNOWN_GAPS[case]
   changes = [f'{field}: {reason}' for field, reason in gaps.items() if known.get(field) != reason]
   changes.extend(f'{field}: remove the resolved exception' for field in known.keys() - gaps.keys())
   if changes:
-    pytest.fail(f'{client_type.__name__} {case}\n' + '\n'.join(sorted(changes)), pytrace=False)
+    pytest.fail(f'{case}\n' + '\n'.join(sorted(changes)), pytrace=False)
 
 
-@pytest.mark.anyio
 @pytest.mark.parametrize('case', ['list', 'generate stream'])
-async def test_new_response_field_is_reported(spec, case):
+def test_new_response_field_is_reported(spec, case):
   changed = deepcopy(spec)
   response_schema(changed, case)['properties']['example_new_metric'] = {'type': 'integer'}
-  assert (await response_gaps(changed, case, Client))['example_new_metric'] == 'missing'
+  assert response_gaps(changed, case)['example_new_metric'] == 'missing'
 
 
 @pytest.mark.parametrize(

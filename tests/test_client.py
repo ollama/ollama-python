@@ -1030,22 +1030,13 @@ async def test_async_client_generate(httpserver: HTTPServer):
   assert response['response'] == 'Because it is.'
 
 
-async def test_async_client_generate_stream(httpserver: HTTPServer):
+async def test_async_client_generate_preserves_final_eval_count(httpserver: HTTPServer):
   def stream_handler(_: Request):
-    def generate():
-      for index, message in enumerate(['Because ', 'it ', 'is.']):
-        yield (
-          json.dumps(
-            {
-              'model': 'dummy',
-              'done': index == 2,
-              'response': message,
-            }
-          )
-          + '\n'
-        )
-
-    return Response(generate())
+    chunks = [
+      {'model': 'dummy', 'response': 'Because ', 'done': False},
+      {'model': 'dummy', 'response': 'it is.', 'done': True, 'eval_count': 37},
+    ]
+    return Response((json.dumps(chunk) + '\n' for chunk in chunks), content_type='application/x-ndjson')
 
   httpserver.expect_ordered_request(
     '/api/generate',
@@ -1058,12 +1049,16 @@ async def test_async_client_generate_stream(httpserver: HTTPServer):
   ).respond_with_handler(stream_handler)
 
   client = AsyncClient(httpserver.url_for('/'))
-  response = await client.generate('dummy', 'Why is the sky blue?', stream=True)
+  try:
+    response = await client.generate('dummy', 'Why is the sky blue?', stream=True)
+    first, final = [part async for part in response]
+  finally:
+    await client.close()
 
-  it = iter(['Because ', 'it ', 'is.'])
-  async for part in response:
-    assert part['model'] == 'dummy'
-    assert part['response'] == next(it)
+  assert (first.model, first.response, first.done) == ('dummy', 'Because ', False)
+  assert (final.model, final.response, final.done) == ('dummy', 'it is.', True)
+  # Guard against losing eval_count when the final chunk follows a partial chunk.
+  assert final.eval_count == 37
 
 
 async def test_async_client_generate_images(httpserver: HTTPServer):
