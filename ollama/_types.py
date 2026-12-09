@@ -381,6 +381,13 @@ class Tool(SubscriptableBaseModel):
 
       properties: Optional[Mapping[str, Property]] = None
 
+      @pydantic.model_serializer(mode='wrap')
+      def _serialize_defs_alias(self, handler: pydantic.SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if 'defs' in data:
+          data['$defs'] = data.pop('defs')
+        return data
+
     parameters: Optional[Parameters] = None
 
   function: Optional[Function] = None
