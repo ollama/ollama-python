@@ -38,7 +38,7 @@ MESSAGE_GAPS = {
 }
 KNOWN_GAPS = {
   'show': dict.fromkeys(('parser', 'renderer', 'template_source', 'thinking.values[]', 'thinking.default'), 'missing'),
-  'list': dict.fromkeys(('models[].remote_host', 'models[].remote_model'), 'missing'),
+  'list': {},
   'chat': {**CACHE_GAPS, **TOKEN_BYTES_GAPS, **MESSAGE_GAPS},
   'generate': {**CACHE_GAPS, **TOKEN_BYTES_GAPS},
   'chat stream': MESSAGE_GAPS,
