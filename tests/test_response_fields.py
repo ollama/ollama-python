@@ -21,7 +21,7 @@ from ollama import Client
 TOKEN = {'token': 'x', 'logprob': -0.5}
 LOGPROBS = [{**TOKEN, 'top_logprobs': [TOKEN]}]
 SEEDS = {
-  'show': {'model_info': {'general.architecture': 'test'}, 'details': {'family': 'test'}},
+  'show': {'model_info': {'general.architecture': 'test'}, 'details': {'family': 'test'}, 'thinking': {'values': [False], 'default': False}},
   'list': {'models': []},  # The SDK requires models even when the spec does not.
   'chat': {'done': True, 'message': {'role': 'assistant', 'tool_calls': [{'function': {'name': 'lookup', 'arguments': {'city': 'Paris'}}}]}, 'logprobs': LOGPROBS},
   'generate': {'done': True, 'logprobs': LOGPROBS},
@@ -37,7 +37,7 @@ MESSAGE_GAPS = {
   'message.images[]': 'model_type',  # Message.images expects wrapped Image objects on input.
 }
 KNOWN_GAPS = {
-  'show': dict.fromkeys(('parser', 'renderer', 'template_source', 'thinking.values[]', 'thinking.default'), 'missing'),
+  'show': {},
   'list': dict.fromkeys(('models[].remote_host', 'models[].remote_model'), 'missing'),
   'chat': {**CACHE_GAPS, **TOKEN_BYTES_GAPS, **MESSAGE_GAPS},
   'generate': {**CACHE_GAPS, **TOKEN_BYTES_GAPS},

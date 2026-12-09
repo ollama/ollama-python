@@ -578,6 +578,15 @@ class ShowResponse(SubscriptableBaseModel):
     type: str
     shape: List[int]
 
+  class Thinking(SubscriptableBaseModel):
+    values: Sequence[Union[bool, str]]
+    default: Union[bool, str]
+
+  thinking: Optional[Thinking] = None
+  parser: Optional[str] = None
+  renderer: Optional[str] = None
+  template_source: Optional[str] = None
+
   modified_at: Optional[datetime] = None
 
   template: Optional[str] = None
