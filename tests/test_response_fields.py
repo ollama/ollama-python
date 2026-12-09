@@ -30,7 +30,6 @@ ROUTES = {'show': ('post', '/api/show'), 'list': ('get', '/api/tags'), 'chat': (
 CASES = ['show', 'list', 'chat', 'generate', 'chat stream', 'generate stream']
 SCALARS = {'string': ['sample'], 'integer': [37, 0], 'number': [-0.5], 'boolean': [True, False], 'null': [None]}
 
-CACHE_GAPS = {'prompt_eval_cached_count': 'missing'}  # ollama/ollama-python#773
 TOKEN_BYTES_GAPS = {'logprobs[].bytes[]': 'missing', 'logprobs[].top_logprobs[].bytes[]': 'missing'}  # ollama/ollama-python#750
 MESSAGE_GAPS = {
   'message.tool_calls[].function.description': 'missing',
@@ -39,10 +38,10 @@ MESSAGE_GAPS = {
 KNOWN_GAPS = {
   'show': dict.fromkeys(('parser', 'renderer', 'template_source', 'thinking.values[]', 'thinking.default'), 'missing'),
   'list': dict.fromkeys(('models[].remote_host', 'models[].remote_model'), 'missing'),
-  'chat': {**CACHE_GAPS, **TOKEN_BYTES_GAPS, **MESSAGE_GAPS},
-  'generate': {**CACHE_GAPS, **TOKEN_BYTES_GAPS},
+  'chat': {**TOKEN_BYTES_GAPS, **MESSAGE_GAPS},
+  'generate': {**TOKEN_BYTES_GAPS},
   'chat stream': MESSAGE_GAPS,
-  'generate stream': CACHE_GAPS,
+  'generate stream': {},
 }
 
 
