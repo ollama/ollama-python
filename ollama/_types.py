@@ -121,8 +121,10 @@ class Options(SubscriptableBaseModel):
   num_keep: Optional[int] = None
   seed: Optional[int] = None
   num_predict: Optional[int] = None
+  draft_num_predict: Optional[int] = None
   top_k: Optional[int] = None
   top_p: Optional[float] = None
+  min_p: Optional[float] = None
   tfs_z: Optional[float] = None
   typical_p: Optional[float] = None
   repeat_last_n: Optional[int] = None
@@ -422,9 +424,12 @@ class ChatResponse(BaseGenerateResponse):
   'Log probabilities for generated tokens if requested.'
 
 
+EmbedInput = Union[str, Mapping[str, Any], Sequence[Union[str, Mapping[str, Any]]]]
+
+
 class EmbedRequest(BaseRequest):
-  input: Union[str, Sequence[str]]
-  'Input text to embed.'
+  input: EmbedInput
+  'Input to embed: text, a multimodal object with text/image/audio, or a sequence of either.'
 
   truncate: Optional[bool] = None
   'Truncate the input to the maximum token length.'
@@ -504,6 +509,9 @@ class CreateRequest(BaseStreamableRequest):
   system: Optional[str] = None
   parameters: Optional[Union[Mapping[str, Any], Options]] = None
   messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None
+  renderer: Optional[str] = None
+  parser: Optional[str] = None
+  capabilities: Optional[List[str]] = None
 
 
 class ModelDetails(SubscriptableBaseModel):
@@ -561,8 +569,15 @@ class ShowRequest(BaseRequest):
   Request to show model information.
   """
 
+  verbose: Optional[bool] = None
+
 
 class ShowResponse(SubscriptableBaseModel):
+  class Tensor(SubscriptableBaseModel):
+    name: str
+    type: str
+    shape: List[int]
+
   modified_at: Optional[datetime] = None
 
   template: Optional[str] = None
@@ -580,6 +595,8 @@ class ShowResponse(SubscriptableBaseModel):
   parameters: Optional[str] = None
 
   capabilities: Optional[List[str]] = None
+
+  tensors: Optional[List[Tensor]] = None
 
 
 class ProcessResponse(SubscriptableBaseModel):
