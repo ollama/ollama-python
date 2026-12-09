@@ -268,6 +268,9 @@ class TokenLogprob(SubscriptableBaseModel):
   logprob: float
   'Log probability for the token.'
 
+  bytes: Optional[Sequence[int]] = None
+  'Raw bytes of the token.'
+
 
 class Logprob(TokenLogprob):
   top_logprobs: Optional[Sequence[TokenLogprob]] = None
