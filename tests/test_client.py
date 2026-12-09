@@ -4,6 +4,8 @@ import json
 import os
 import re
 import tempfile
+from hashlib import sha256
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -931,6 +933,39 @@ def test_client_create_blob_exists(httpserver: HTTPServer):
   with tempfile.NamedTemporaryFile() as blob:
     response = client.create_blob(blob.name)
     assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('client_type', [Client, AsyncClient])
+@pytest.mark.skipif(os.name == 'nt', reason='Windows may not allow replacing an open file')
+async def test_create_blob_uploads_the_file_it_hashed(httpserver: HTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, client_type):
+  original = b'original model data\n' * 4096
+  blob = tmp_path / 'model.gguf'
+  blob.write_bytes(original)
+  replacement = tmp_path / 'replacement.gguf'
+  replacement.write_bytes(b'replacement model data')
+  digest = f'sha256:{sha256(original).hexdigest()}'
+
+  class ReplaceAfterDigest:
+    def __init__(self):
+      self.hash = sha256()
+
+    def update(self, data):
+      self.hash.update(data)
+
+    def hexdigest(self):
+      replacement.replace(blob)
+      return self.hash.hexdigest()
+
+  monkeypatch.setattr(import_module('ollama._client'), 'sha256', ReplaceAfterDigest)
+  httpserver.expect_oneshot_request(f'/api/blobs/{digest}', method='POST', data=original).respond_with_response(Response(status=201))
+
+  if client_type is Client:
+    with Client(httpserver.url_for('/')) as client:
+      assert client.create_blob(blob) == digest
+  else:
+    async with AsyncClient(httpserver.url_for('/')) as client:
+      assert await client.create_blob(blob) == digest
 
 
 def test_client_delete(httpserver: HTTPServer):
