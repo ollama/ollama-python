@@ -1415,9 +1415,12 @@ def _copy_images(images: Optional[Sequence[Union[Image, Any]]]) -> Iterator[Imag
 
 def _copy_messages(messages: Optional[Sequence[Union[Mapping[str, Any], Message]]]) -> Iterator[Message]:
   for message in messages or []:
-    yield Message.model_validate(
-      {k: list(_copy_images(v)) if k == 'images' else v for k, v in dict(message).items() if v},
-    )
+    fields = {key: value for key, value in dict(message).items() if value}
+    if images := fields.get('images'):
+      response_images = message._response_images if isinstance(message, Message) else ()
+      if not (response_images and isinstance(images, Sequence) and tuple(images) == response_images):
+        fields['images'] = list(_copy_images(images))
+    yield Message.model_validate(fields)
 
 
 def _copy_tools(tools: Optional[Sequence[Union[Mapping[str, Any], Tool, Callable]]] = None) -> Iterator[Tool]:

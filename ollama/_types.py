@@ -10,6 +10,9 @@ from pydantic import (
   ByteSize,
   ConfigDict,
   Field,
+  PrivateAttr,
+  ValidatorFunctionWrapHandler,
+  field_validator,
   model_serializer,
 )
 from pydantic.json_schema import JsonSchemaValue
@@ -331,6 +334,8 @@ class Message(SubscriptableBaseModel):
   Valid image formats depend on the model. See the model card for more information.
   """
 
+  _response_images: tuple[str, ...] = PrivateAttr(default=())
+
   tool_name: Optional[str] = None
   'Name of the executed tool.'
 
@@ -424,6 +429,14 @@ class ChatResponse(BaseGenerateResponse):
 
   logprobs: Optional[Sequence[Logprob]] = None
   'Log probabilities for generated tokens if requested.'
+
+  @field_validator('message', mode='wrap')
+  @classmethod
+  def _remember_response_images(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> Message:
+    message = handler(value)
+    if isinstance(value, Mapping) and message.images:
+      message._response_images = tuple(image for image in message.images if isinstance(image, str))
+    return message
 
 
 EmbedInput = Union[str, Mapping[str, Any], Sequence[Union[str, Mapping[str, Any]]]]

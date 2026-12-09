@@ -251,6 +251,35 @@ def test_client_chat_images(httpserver: HTTPServer, message_format: str, file_st
   assert response['message']['content'] == "I don't know."
 
 
+def test_client_chat_reuses_response_images(httpserver: HTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+  prompt = {'role': 'user', 'content': 'Show me an image.'}
+  reply = {'role': 'assistant', 'content': 'Here it is.', 'images': [PNG_BASE64]}
+  follow_up = {'role': 'user', 'content': 'Compare these images.', 'images': [PNG_BASE64]}
+  request = {'model': 'dummy', 'tools': [], 'stream': False}
+
+  httpserver.expect_ordered_request('/api/chat', method='POST', json={**request, 'messages': [prompt]}).respond_with_json({'model': 'dummy', 'message': reply})
+  httpserver.expect_ordered_request('/api/chat', method='POST', json={**request, 'messages': [prompt, reply, follow_up]}).respond_with_json({'model': 'dummy', 'message': {'role': 'assistant', 'content': 'They match.'}})
+
+  image_path = tmp_path / 'upload.png'
+  image_path.write_bytes(PNG_BYTES)
+  upload = Message(role='user', content=follow_up['content'], images=[str(image_path)])
+  checked_paths = []
+  path_exists = Path.exists
+
+  def track_path_check(path: Path) -> bool:
+    checked_paths.append(path)
+    return path_exists(path)
+
+  with Client(httpserver.url_for('/')) as client:
+    response = client.chat('dummy', messages=[prompt])
+    assert response.message.images == [PNG_BASE64]
+    with monkeypatch.context() as patch:
+      patch.setattr(Path, 'exists', track_path_check)
+      client.chat('dummy', messages=[prompt, response.message, upload])
+
+  assert Path(PNG_BASE64) not in checked_paths
+
+
 def test_client_chat_format_json(httpserver: HTTPServer):
   httpserver.expect_ordered_request(
     '/api/chat',
