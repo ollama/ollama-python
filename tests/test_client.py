@@ -442,7 +442,7 @@ def test_client_generate_stream(httpserver: HTTPServer):
     assert part['response'] == next(it)
 
 
-def test_client_generate_images(httpserver: HTTPServer):
+def test_client_generate_images(httpserver: HTTPServer, tmp_path: Path):
   httpserver.expect_ordered_request(
     '/api/generate',
     method='POST',
@@ -461,16 +461,11 @@ def test_client_generate_images(httpserver: HTTPServer):
 
   client = Client(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile(delete=False) as temp:
-    temp.write(PNG_BYTES)
-    temp.flush()
-    temp_path = temp.name
-  # File is closed now, can be read on Windows
-  response = client.generate('dummy', 'Why is the sky blue?', images=[temp_path])
+  temp_path = tmp_path / 'image.png'
+  temp_path.write_bytes(PNG_BYTES)
+  response = client.generate('dummy', 'Why is the sky blue?', images=[str(temp_path)])
   assert response['model'] == 'dummy'
   assert response['response'] == 'Because it is.'
-  # Clean up
-  Path(temp_path).unlink()
 
 
 def test_client_generate_format_json(httpserver: HTTPServer):
@@ -850,32 +845,26 @@ def test_client_create_from_library(httpserver: HTTPServer):
   assert response['status'] == 'success'
 
 
-def test_client_create_blob(httpserver: HTTPServer):
+def test_client_create_blob(httpserver: HTTPServer, tmp_path: Path):
   httpserver.expect_ordered_request(re.compile('^/api/blobs/sha256[:-][0-9a-fA-F]{64}$'), method='POST').respond_with_response(Response(status=201))
 
   client = Client(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile(delete=False) as blob:
-    blob_path = blob.name
-  # File is closed now, can be read on Windows
-  response = client.create_blob(blob_path)
+  blob_path = tmp_path / 'blob'
+  blob_path.write_bytes(b'')
+  response = client.create_blob(str(blob_path))
   assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
-  # Clean up
-  Path(blob_path).unlink()
 
 
-def test_client_create_blob_exists(httpserver: HTTPServer):
+def test_client_create_blob_exists(httpserver: HTTPServer, tmp_path: Path):
   httpserver.expect_ordered_request(PrefixPattern('/api/blobs/'), method='POST').respond_with_response(Response(status=200))
 
   client = Client(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile(delete=False) as blob:
-    blob_path = blob.name
-  # File is closed now, can be read on Windows
-  response = client.create_blob(blob_path)
+  blob_path = tmp_path / 'blob'
+  blob_path.write_bytes(b'')
+  response = client.create_blob(str(blob_path))
   assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
-  # Clean up
-  Path(blob_path).unlink()
 
 
 def test_client_delete(httpserver: HTTPServer):
@@ -1049,7 +1038,7 @@ async def test_async_client_generate_stream(httpserver: HTTPServer):
     assert part['response'] == next(it)
 
 
-async def test_async_client_generate_images(httpserver: HTTPServer):
+async def test_async_client_generate_images(httpserver: HTTPServer, tmp_path: Path):
   httpserver.expect_ordered_request(
     '/api/generate',
     method='POST',
@@ -1068,16 +1057,11 @@ async def test_async_client_generate_images(httpserver: HTTPServer):
 
   client = AsyncClient(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile(delete=False) as temp:
-    temp.write(PNG_BYTES)
-    temp.flush()
-    temp_path = temp.name
-  # File is closed now, can be read on Windows
-  response = await client.generate('dummy', 'Why is the sky blue?', images=[temp_path])
+  temp_path = tmp_path / 'image.png'
+  temp_path.write_bytes(PNG_BYTES)
+  response = await client.generate('dummy', 'Why is the sky blue?', images=[str(temp_path)])
   assert response['model'] == 'dummy'
   assert response['response'] == 'Because it is.'
-  # Clean up
-  Path(temp_path).unlink()
 
 
 async def test_async_client_pull(httpserver: HTTPServer):
@@ -1239,32 +1223,26 @@ async def test_async_client_create_from_library(httpserver: HTTPServer):
   assert response['status'] == 'success'
 
 
-async def test_async_client_create_blob(httpserver: HTTPServer):
+async def test_async_client_create_blob(httpserver: HTTPServer, tmp_path: Path):
   httpserver.expect_ordered_request(re.compile('^/api/blobs/sha256[:-][0-9a-fA-F]{64}$'), method='POST').respond_with_response(Response(status=201))
 
   client = AsyncClient(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile(delete=False) as blob:
-    blob_path = blob.name
-  # File is closed now, can be read on Windows
-  response = await client.create_blob(blob_path)
+  blob_path = tmp_path / 'blob'
+  blob_path.write_bytes(b'')
+  response = await client.create_blob(str(blob_path))
   assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
-  # Clean up
-  Path(blob_path).unlink()
 
 
-async def test_async_client_create_blob_exists(httpserver: HTTPServer):
+async def test_async_client_create_blob_exists(httpserver: HTTPServer, tmp_path: Path):
   httpserver.expect_ordered_request(PrefixPattern('/api/blobs/'), method='POST').respond_with_response(Response(status=200))
 
   client = AsyncClient(httpserver.url_for('/'))
 
-  with tempfile.NamedTemporaryFile(delete=False) as blob:
-    blob_path = blob.name
-  # File is closed now, can be read on Windows
-  response = await client.create_blob(blob_path)
+  blob_path = tmp_path / 'blob'
+  blob_path.write_bytes(b'')
+  response = await client.create_blob(str(blob_path))
   assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
-  # Clean up
-  Path(blob_path).unlink()
 
 
 async def test_async_client_delete(httpserver: HTTPServer):
@@ -1350,10 +1328,13 @@ def test_tool_validation():
 
 
 def test_client_connection_error():
-  client = Client('http://localhost:1234')
+  import httpx
 
-  with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
-    client.chat('model', messages=[{'role': 'user', 'content': 'prompt'}])
+  def fail_request(request):
+    raise httpx.ConnectError('connection refused', request=request)
+
+  client = Client('http://localhost:1234', transport=httpx.MockTransport(fail_request))
+
   with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
     client.chat('model', messages=[{'role': 'user', 'content': 'prompt'}])
   with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
@@ -1363,16 +1344,18 @@ def test_client_connection_error():
 
 
 async def test_async_client_connection_error():
-  client = AsyncClient('http://localhost:1234')
-  with pytest.raises(ConnectionError) as exc_info:
+  import httpx
+
+  async def fail_request(request):
+    raise httpx.ConnectError('connection refused', request=request)
+
+  client = AsyncClient('http://localhost:1234', transport=httpx.MockTransport(fail_request))
+  with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
     await client.chat('model', messages=[{'role': 'user', 'content': 'prompt'}])
-  assert str(exc_info.value) == 'Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download'
-  with pytest.raises(ConnectionError) as exc_info:
+  with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
     await client.generate('model', 'prompt')
-  assert str(exc_info.value) == 'Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download'
-  with pytest.raises(ConnectionError) as exc_info:
+  with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
     await client.show('model')
-  assert str(exc_info.value) == 'Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download'
 
 
 def test_arbitrary_roles_accepted_in_message():

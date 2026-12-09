@@ -187,12 +187,12 @@ class Image(BaseModel):
       try:
         b64decode(self.value)
         return self.value
-      except Exception:
+      except Exception as exc:
         # Last resort: if it looks like it could be a file path, give that error
         # Windows paths might not have extensions, so check for path separators
         if '\\' in self.value or '/' in self.value:
-          raise ValueError(f'File {self.value} does not exist')
-        raise ValueError('Invalid image data, expected base64 string or path to image file') from Exception
+          raise ValueError(f'File {self.value} does not exist') from exc
+        raise ValueError('Invalid image data, expected base64 string or path to image file') from exc
 
 
 class GenerateRequest(BaseGenerateRequest):
