@@ -33,7 +33,6 @@ SCALARS = {'string': ['sample'], 'integer': [37, 0], 'number': [-0.5], 'boolean'
 CACHE_GAPS = {'prompt_eval_cached_count': 'missing'}  # ollama/ollama-python#773
 TOKEN_BYTES_GAPS = {'logprobs[].bytes[]': 'missing', 'logprobs[].top_logprobs[].bytes[]': 'missing'}  # ollama/ollama-python#750
 MESSAGE_GAPS = {
-  'message.tool_calls[].function.description': 'missing',
   'message.images[]': 'model_type',  # Message.images expects wrapped Image objects on input.
 }
 KNOWN_GAPS = {

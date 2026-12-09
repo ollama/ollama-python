@@ -345,6 +345,9 @@ class Message(SubscriptableBaseModel):
       name: str
       'Name of the function.'
 
+      description: Optional[str] = None
+      'Description of the called function.'
+
       arguments: Mapping[str, Any]
       'Arguments of the function.'
 
