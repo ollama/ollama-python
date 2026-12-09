@@ -257,9 +257,6 @@ class BaseGenerateResponse(SubscriptableBaseModel):
   eval_count: Optional[int] = None
   'Number of tokens evaluated in inference.'
 
-  eval_duration: Optional[int] = None
-  'Duration of evaluating inference in nanoseconds.'
-
 
 class TokenLogprob(SubscriptableBaseModel):
   token: str
