@@ -76,6 +76,7 @@ from ollama._types import (
   WebFetchResponse,
   WebSearchRequest,
   WebSearchResponse,
+  _ResponseImages,
 )
 
 T = TypeVar('T')
@@ -1416,10 +1417,10 @@ def _copy_images(images: Optional[Sequence[Union[Image, Any]]]) -> Iterator[Imag
 def _copy_messages(messages: Optional[Sequence[Union[Mapping[str, Any], Message]]]) -> Iterator[Message]:
   for message in messages or []:
     fields = {key: value for key, value in dict(message).items() if value}
-    if images := fields.get('images'):
-      response_images = message._response_images if isinstance(message, Message) else ()
-      if not (response_images and isinstance(images, Sequence) and tuple(images) == response_images):
-        fields['images'] = list(_copy_images(images))
+    images = fields.get('images')
+    reuse_response_images = isinstance(message, Message) and isinstance(images, _ResponseImages) and images.is_unchanged()
+    if images and not reuse_response_images:
+      fields['images'] = list(_copy_images(images))
     yield Message.model_validate(fields)
 
 

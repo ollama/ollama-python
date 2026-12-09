@@ -10,7 +10,6 @@ from pydantic import (
   ByteSize,
   ConfigDict,
   Field,
-  PrivateAttr,
   ValidatorFunctionWrapHandler,
   field_validator,
   model_serializer,
@@ -191,6 +190,17 @@ class Image(BaseModel):
         raise ValueError('Invalid image data, expected base64 string or path to image file') from Exception
 
 
+class _ResponseImages(list[Union[Image, str]]):
+  """Remember the original image strings while preserving list equality."""
+
+  def __init__(self, images: Sequence[Union[Image, str]]) -> None:
+    super().__init__(images)
+    self._original = tuple(image for image in images if isinstance(image, str))
+
+  def is_unchanged(self) -> bool:
+    return tuple(self) == self._original
+
+
 class GenerateRequest(BaseGenerateRequest):
   prompt: Optional[str] = None
   'Prompt to generate response from.'
@@ -334,8 +344,6 @@ class Message(SubscriptableBaseModel):
   Valid image formats depend on the model. See the model card for more information.
   """
 
-  _response_images: tuple[str, ...] = PrivateAttr(default=())
-
   tool_name: Optional[str] = None
   'Name of the executed tool.'
 
@@ -435,7 +443,7 @@ class ChatResponse(BaseGenerateResponse):
   def _remember_response_images(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> Message:
     message = handler(value)
     if isinstance(value, Mapping) and message.images:
-      message._response_images = tuple(image for image in message.images if isinstance(image, str))
+      message.images = _ResponseImages(message.images)
     return message
 
 

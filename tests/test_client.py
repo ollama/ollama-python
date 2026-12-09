@@ -14,7 +14,7 @@ from pytest_httpserver import HTTPServer, URIPattern
 from werkzeug.wrappers import Request, Response
 
 from ollama._client import CONNECTION_ERROR_MESSAGE, AsyncClient, Client, _copy_tools
-from ollama._types import Image, Message, ResponseError
+from ollama._types import ChatResponse, Image, Message, ResponseError
 
 PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
 PNG_BYTES = base64.b64decode(PNG_BASE64)
@@ -278,6 +278,38 @@ def test_client_chat_reuses_response_images(httpserver: HTTPServer, tmp_path: Pa
       client.chat('dummy', messages=[prompt, response.message, upload])
 
   assert Path(PNG_BASE64) not in checked_paths
+
+
+def test_chat_response_image_message_equality():
+  reply = {'role': 'assistant', 'content': 'Here it is.', 'images': [PNG_BASE64]}
+  response = ChatResponse.model_validate({'model': 'dummy', 'message': reply})
+  message = Message.model_validate(reply)
+
+  assert response.message == message
+  assert response.message.model_dump() == message.model_dump()
+
+
+@pytest.mark.parametrize('client_type', [Client, AsyncClient])
+async def test_client_chat_encodes_file_added_to_response_images(client_type, httpserver: HTTPServer, tmp_path: Path):
+  prompt = {'role': 'user', 'content': 'Show me an image.'}
+  reply = {'role': 'assistant', 'content': 'Here it is.', 'images': [PNG_BASE64]}
+  request = {'model': 'dummy', 'tools': [], 'stream': False}
+  image_path = tmp_path / 'upload.png'
+  image_path.write_bytes(PNG_BYTES)
+  edited_reply = {**reply, 'images': [PNG_BASE64, PNG_BASE64]}
+
+  httpserver.expect_ordered_request('/api/chat', method='POST', json={**request, 'messages': [prompt]}).respond_with_json({'model': 'dummy', 'message': reply})
+  httpserver.expect_ordered_request('/api/chat', method='POST', json={**request, 'messages': [prompt, edited_reply]}).respond_with_json({'model': 'dummy', 'message': {'role': 'assistant', 'content': 'They match.'}})
+
+  client = client_type(httpserver.url_for('/'))
+  response = client.chat('dummy', messages=[prompt])
+  if inspect.isawaitable(response):
+    response = await response
+  assert isinstance(response.message.images, list)
+  response.message.images.append(str(image_path))
+  follow_up = client.chat('dummy', messages=[prompt, response.message])
+  if inspect.isawaitable(follow_up):
+    await follow_up
 
 
 def test_client_chat_format_json(httpserver: HTTPServer):
