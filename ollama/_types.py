@@ -193,12 +193,12 @@ class Image(BaseModel):
 class _ResponseImages(list[Union[Image, str]]):
   """Remember the original image strings while preserving list equality."""
 
-  def __init__(self, images: Sequence[Union[Image, str]]) -> None:
+  def __init__(self, images: Sequence[Union[Image, str]], *, original: Optional[tuple[str, ...]] = None) -> None:
     super().__init__(images)
-    self._original = tuple(image for image in images if isinstance(image, str))
+    self._original = original
 
   def is_unchanged(self) -> bool:
-    return tuple(self) == self._original
+    return self._original is not None and tuple(self) == self._original
 
 
 class GenerateRequest(BaseGenerateRequest):
@@ -442,8 +442,8 @@ class ChatResponse(BaseGenerateResponse):
   @classmethod
   def _remember_response_images(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> Message:
     message = handler(value)
-    if isinstance(value, Mapping) and message.images:
-      message.images = _ResponseImages(message.images)
+    if isinstance(value, Mapping) and (images := message.images):
+      message.images = _ResponseImages(images, original=tuple(image for image in images if isinstance(image, str)))
     return message
 
 

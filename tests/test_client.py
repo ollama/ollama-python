@@ -290,7 +290,8 @@ def test_chat_response_image_message_equality():
 
 
 @pytest.mark.parametrize('client_type', [Client, AsyncClient])
-async def test_client_chat_encodes_file_added_to_response_images(client_type, httpserver: HTTPServer, tmp_path: Path):
+@pytest.mark.parametrize('rebuild_message', [False, True], ids=['reuse-response', 'rebuild-message'])
+async def test_client_chat_encodes_file_added_to_response_images(client_type, rebuild_message, httpserver: HTTPServer, tmp_path: Path):
   prompt = {'role': 'user', 'content': 'Show me an image.'}
   reply = {'role': 'assistant', 'content': 'Here it is.', 'images': [PNG_BASE64]}
   request = {'model': 'dummy', 'tools': [], 'stream': False}
@@ -305,9 +306,12 @@ async def test_client_chat_encodes_file_added_to_response_images(client_type, ht
   response = client.chat('dummy', messages=[prompt])
   if inspect.isawaitable(response):
     response = await response
-  assert isinstance(response.message.images, list)
-  response.message.images.append(str(image_path))
-  follow_up = client.chat('dummy', messages=[prompt, response.message])
+  message = response.message
+  assert isinstance(message.images, list)
+  message.images.append(str(image_path))
+  if rebuild_message:
+    message = Message(**dict(message))
+  follow_up = client.chat('dummy', messages=[prompt, message])
   if inspect.isawaitable(follow_up):
     await follow_up
 
