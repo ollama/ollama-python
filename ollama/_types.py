@@ -251,9 +251,6 @@ class BaseGenerateResponse(SubscriptableBaseModel):
   prompt_eval_count: Optional[int] = None
   'Number of tokens evaluated in the prompt.'
 
-  prompt_eval_cached_count: Optional[int] = None
-  'Number of prompt tokens read from the cache.'
-
   prompt_eval_duration: Optional[int] = None
   'Duration of evaluating the prompt in nanoseconds.'
 
@@ -284,6 +281,9 @@ class GenerateResponse(BaseGenerateResponse):
   """
   Response returned by generate requests.
   """
+
+  prompt_eval_cached_count: Optional[int] = None
+  'Number of prompt tokens read from the cache.'
 
   response: Optional[str] = None
   'Response content. When streaming, this contains a fragment of the response.'
@@ -425,6 +425,9 @@ class ChatResponse(BaseGenerateResponse):
   """
   Response returned by chat requests.
   """
+
+  prompt_eval_cached_count: Optional[int] = None
+  'Number of prompt tokens read from the cache.'
 
   message: Message
   'Response message.'
