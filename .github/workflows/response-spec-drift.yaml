@@ -48,31 +48,37 @@ jobs:
           OWNER: ${{ vars.SDK_SCHEMA_OWNER }}
         run: |
           title='Python client is missing response fields from the latest Ollama spec'
-          # The newest issue this workflow opened, open or closed.
-          issue=$(gh issue list --state all --author app/github-actions --search "in:title \"$title\"" --json number,state,title,body |
-            jq -c --arg title "$title" 'first(.[] | select(.title == $title)) // empty')
+          issue=$(gh issue list --state all --author app/github-actions --search "in:title \"$title\" sort:created-desc" --json number,state,title,body |
+            jq -c --arg title "$title" 'map(select(.title == $title)) | max_by([.state == "OPEN", .number]) // empty')
           number=$(jq -r '.number // empty' <<< "$issue")
           state=$(jq -r '.state // empty' <<< "$issue")
+          previous_body=$(jq -r '.body // empty' <<< "$issue")
+          body="$RUNNER_TEMP/issue.md"
 
           if [[ ! -s "$RUNNER_TEMP/drift.md" ]]; then
+            # A clean run ends this episode, even if a maintainer already closed the issue.
+            resolved='<!-- sdk-response-drift: resolved -->'
+            if [[ -n "$number" && "$previous_body" != *"$resolved"* ]]; then
+              printf '%s\n\n%s\n' "$previous_body" "$resolved" > "$body"
+              gh issue edit "$number" --body-file "$body"
+            fi
             if [[ "$state" == OPEN ]]; then
               gh issue close "$number" --comment "The Python client matches the response fields in ollama/ollama@$REF."
             fi
             exit 0
           fi
 
-          body="$RUNNER_TEMP/issue.md"
           {
             printf 'Checked against [ollama/ollama@%s](https://github.com/ollama/ollama/blob/%s/docs/openapi.yaml).\n\n' "${REF:0:12}" "$REF"
             cat "$RUNNER_TEMP/drift.md"
             printf '\nFix the client, or record an accepted gap in `KNOWN_GAPS` in `tests/test_response_fields.py`. '
-            printf 'Set `tests/openapi-ref` to the revision above in the same PR. '
+            printf 'In the same PR, set `tests/openapi-ref` to the revision above or the latest Ollama spec revision you verified with the fix. '
             printf 'This issue closes once the client matches the latest spec; this workflow rewrites its description, so comment instead of editing it.\n'
             if [[ -n "$OWNER" ]]; then printf '\ncc @%s\n' "$OWNER"; fi
           } > "$body"
 
           # Skip the first line, the revision, so a new upstream commit alone does not edit or reopen anything.
-          if [[ -n "$issue" && "$(jq -r .body <<< "$issue" | sed 1d)" == "$(sed 1d "$body")" ]]; then
+          if [[ -n "$number" && "$(sed 1d <<< "$previous_body")" == "$(sed 1d "$body")" ]]; then
             exit 0
           elif [[ "$state" == OPEN ]]; then
             gh issue edit "$number" --body-file "$body"
