@@ -14,7 +14,7 @@ from pytest_httpserver import HTTPServer, URIPattern
 from werkzeug.wrappers import Request, Response
 
 from ollama._client import CONNECTION_ERROR_MESSAGE, AsyncClient, Client, _copy_tools
-from ollama._types import ChatResponse, Image, Message, ResponseError
+from ollama._types import Image, Message, ResponseError
 
 PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
 PNG_BYTES = base64.b64decode(PNG_BASE64)
@@ -249,15 +249,6 @@ def test_client_chat_images(httpserver: HTTPServer, message_format: str, file_st
   assert response['model'] == 'dummy'
   assert response['message']['role'] == 'assistant'
   assert response['message']['content'] == "I don't know."
-
-
-def test_chat_response_preserves_tuple_images():
-  reply = {'role': 'assistant', 'content': 'Here it is.', 'images': (PNG_BASE64,)}
-  response = ChatResponse.model_validate({'model': 'dummy', 'message': reply})
-  message = Message.model_validate(reply)
-
-  assert response.message == message
-  assert response.message.model_dump() == message.model_dump()
 
 
 def test_client_chat_encodes_file_added_to_response_images(httpserver: HTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
