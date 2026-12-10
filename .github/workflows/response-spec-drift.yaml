@@ -1,0 +1,81 @@
+name: response spec drift
+
+on:
+  schedule:
+    - cron: '17 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: response-spec-drift
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - name: Fetch the pinned and latest specs
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref=$(gh api 'repos/ollama/ollama/commits?sha=main&path=docs/openapi.yaml&per_page=1' --jq '.[0].sha')
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          base=https://raw.githubusercontent.com/ollama/ollama
+          curl -fsSL --retry 3 "$base/$(cat tests/openapi-ref)/docs/openapi.yaml" -o "$RUNNER_TEMP/pinned.yaml"
+          curl -fsSL --retry 3 "$base/$ref/docs/openapi.yaml" -o "$RUNNER_TEMP/latest.yaml"
+      - name: Check the current pin
+        env:
+          OLLAMA_OPENAPI_SPEC: ${{ runner.temp }}/pinned.yaml
+        run: uv run --locked --python 3.12 --with pytest --with pyyaml python -m pytest -q tests/test_response_fields.py
+      - name: Compare with the latest spec
+        run: |
+          uv run --locked --python 3.12 --with pytest --with pyyaml python tests/response_update.py \
+            "$RUNNER_TEMP/latest.yaml" > "$RUNNER_TEMP/drift.md"
+          cat "$RUNNER_TEMP/drift.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Open, update or close the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ steps.fetch.outputs.ref }}
+          OWNER: ${{ vars.SDK_SCHEMA_OWNER }}
+        run: |
+          title='Python client is missing response fields from the latest Ollama spec'
+          # The newest issue this workflow opened, open or closed.
+          issue=$(gh issue list --state all --author app/github-actions --search "in:title \"$title\"" --json number,state,title,body |
+            jq -c --arg title "$title" 'first(.[] | select(.title == $title)) // empty')
+          number=$(jq -r '.number // empty' <<< "$issue")
+          state=$(jq -r '.state // empty' <<< "$issue")
+
+          if [[ ! -s "$RUNNER_TEMP/drift.md" ]]; then
+            if [[ "$state" == OPEN ]]; then
+              gh issue close "$number" --comment "The Python client matches the response fields in ollama/ollama@$REF."
+            fi
+            exit 0
+          fi
+
+          body="$RUNNER_TEMP/issue.md"
+          {
+            printf 'Checked against [ollama/ollama@%s](https://github.com/ollama/ollama/blob/%s/docs/openapi.yaml).\n\n' "${REF:0:12}" "$REF"
+            cat "$RUNNER_TEMP/drift.md"
+            printf '\nFix the client, or record an accepted gap in `KNOWN_GAPS` in `tests/test_response_fields.py`. '
+            printf 'Set `tests/openapi-ref` to the revision above in the same PR. '
+            printf 'This issue closes once the client matches the latest spec; this workflow rewrites its description, so comment instead of editing it.\n'
+            if [[ -n "$OWNER" ]]; then printf '\ncc @%s\n' "$OWNER"; fi
+          } > "$body"
+
+          # Skip the first line, the revision, so a new upstream commit alone does not edit or reopen anything.
+          if [[ -n "$issue" && "$(jq -r .body <<< "$issue" | sed 1d)" == "$(sed 1d "$body")" ]]; then
+            exit 0
+          elif [[ "$state" == OPEN ]]; then
+            gh issue edit "$number" --body-file "$body"
+          else
+            gh issue create --title "$title" --body-file "$body"
+          fi
