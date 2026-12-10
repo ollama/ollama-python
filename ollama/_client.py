@@ -76,7 +76,7 @@ from ollama._types import (
   WebFetchResponse,
   WebSearchRequest,
   WebSearchResponse,
-  _ResponseImages,
+  _ReturnedImage,
 )
 
 T = TypeVar('T')
@@ -1409,18 +1409,20 @@ class AsyncClient(BaseClient):
     )
 
 
+def _copy_image(image: Any) -> Image:
+  return image if isinstance(image, Image) else Image(value=image)
+
+
 def _copy_images(images: Optional[Sequence[Union[Image, Any]]]) -> Iterator[Image]:
   for image in images or []:
-    yield image if isinstance(image, Image) else Image(value=image)
+    yield _copy_image(image)
 
 
 def _copy_messages(messages: Optional[Sequence[Union[Mapping[str, Any], Message]]]) -> Iterator[Message]:
   for message in messages or []:
     fields = {key: value for key, value in dict(message).items() if value}
-    images = fields.get('images')
-    reuse_response_images = isinstance(message, Message) and isinstance(images, _ResponseImages) and images.is_unchanged()
-    if images and not reuse_response_images:
-      fields['images'] = list(_copy_images(images))
+    if images := fields.get('images'):
+      fields['images'] = [str(image) if isinstance(image, _ReturnedImage) else _copy_image(image) for image in images]
     yield Message.model_validate(fields)
 
 

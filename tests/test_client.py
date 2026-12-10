@@ -291,13 +291,14 @@ def test_chat_response_image_message_equality():
 
 @pytest.mark.parametrize('client_type', [Client, AsyncClient])
 @pytest.mark.parametrize('rebuild_message', [False, True], ids=['reuse-response', 'rebuild-message'])
-async def test_client_chat_encodes_file_added_to_response_images(client_type, rebuild_message, httpserver: HTTPServer, tmp_path: Path):
+async def test_client_chat_encodes_file_added_to_response_images(client_type, rebuild_message, httpserver: HTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
   prompt = {'role': 'user', 'content': 'Show me an image.'}
   reply = {'role': 'assistant', 'content': 'Here it is.', 'images': [PNG_BASE64]}
   request = {'model': 'dummy', 'tools': [], 'stream': False}
   image_path = tmp_path / 'upload.png'
-  image_path.write_bytes(PNG_BYTES)
-  edited_reply = {**reply, 'images': [PNG_BASE64, PNG_BASE64]}
+  image_bytes = b'new image bytes'
+  image_path.write_bytes(image_bytes)
+  edited_reply = {**reply, 'images': [PNG_BASE64, base64.b64encode(image_bytes).decode()]}
 
   httpserver.expect_ordered_request('/api/chat', method='POST', json={**request, 'messages': [prompt]}).respond_with_json({'model': 'dummy', 'message': reply})
   httpserver.expect_ordered_request('/api/chat', method='POST', json={**request, 'messages': [prompt, edited_reply]}).respond_with_json({'model': 'dummy', 'message': {'role': 'assistant', 'content': 'They match.'}})
@@ -311,9 +312,23 @@ async def test_client_chat_encodes_file_added_to_response_images(client_type, re
   message.images.append(str(image_path))
   if rebuild_message:
     message = Message(**dict(message))
-  follow_up = client.chat('dummy', messages=[prompt, message])
-  if inspect.isawaitable(follow_up):
-    await follow_up
+
+  checked_paths = []
+  path_exists = Path.exists
+
+  def track_path_check(path: Path) -> bool:
+    checked_paths.append(path)
+    return path_exists(path)
+
+  with monkeypatch.context() as patch:
+    patch.setattr(Path, 'exists', track_path_check)
+    follow_up = client.chat('dummy', messages=[prompt, message])
+    if inspect.isawaitable(follow_up):
+      await follow_up
+
+  assert image_path in checked_paths
+  if not rebuild_message:
+    assert Path(PNG_BASE64) not in checked_paths
 
 
 def test_client_chat_format_json(httpserver: HTTPServer):

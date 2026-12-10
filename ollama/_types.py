@@ -190,15 +190,8 @@ class Image(BaseModel):
         raise ValueError('Invalid image data, expected base64 string or path to image file') from Exception
 
 
-class _ResponseImages(list[Union[Image, str]]):
-  """Remember the original image strings while preserving list equality."""
-
-  def __init__(self, images: Sequence[Union[Image, str]], *, original: Optional[tuple[str, ...]] = None) -> None:
-    super().__init__(images)
-    self._original = original
-
-  def is_unchanged(self) -> bool:
-    return self._original is not None and tuple(self) == self._original
+class _ReturnedImage(str):
+  """A base64 image string received in a chat response."""
 
 
 class GenerateRequest(BaseGenerateRequest):
@@ -443,7 +436,7 @@ class ChatResponse(BaseGenerateResponse):
   def _remember_response_images(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> Message:
     message = handler(value)
     if isinstance(value, Mapping) and (images := message.images):
-      message.images = _ResponseImages(images, original=tuple(image for image in images if isinstance(image, str)))
+      message.images = [_ReturnedImage(image) if isinstance(image, str) else image for image in images]
     return message
 
 
