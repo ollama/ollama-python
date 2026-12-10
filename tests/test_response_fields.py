@@ -21,7 +21,7 @@ from ollama import Client
 TOKEN = {'token': 'x', 'logprob': -0.5}
 LOGPROBS = [{**TOKEN, 'top_logprobs': [TOKEN]}]
 SEEDS = {
-  'show': {'model_info': {'general.architecture': 'test'}, 'details': {'family': 'test'}},
+  'show': {'model_info': {'general.architecture': 'test'}, 'details': {'family': 'test'}, 'thinking': {'values': [False], 'default': False}},
   'list': {'models': []},  # The SDK requires models even when the spec does not.
   'chat': {'done': True, 'message': {'role': 'assistant', 'tool_calls': [{'function': {'name': 'lookup', 'arguments': {'city': 'Paris'}}}]}, 'logprobs': LOGPROBS},
   'generate': {'done': True, 'logprobs': LOGPROBS},
@@ -30,19 +30,16 @@ ROUTES = {'show': ('post', '/api/show'), 'list': ('get', '/api/tags'), 'chat': (
 CASES = ['show', 'list', 'chat', 'generate', 'chat stream', 'generate stream']
 SCALARS = {'string': ['sample'], 'integer': [37, 0], 'number': [-0.5], 'boolean': [True, False], 'null': [None]}
 
-CACHE_GAPS = {'prompt_eval_cached_count': 'missing'}  # ollama/ollama-python#773
-TOKEN_BYTES_GAPS = {'logprobs[].bytes[]': 'missing', 'logprobs[].top_logprobs[].bytes[]': 'missing'}  # ollama/ollama-python#750
 MESSAGE_GAPS = {
-  'message.tool_calls[].function.description': 'missing',
   'message.images[]': 'model_type',  # Message.images expects wrapped Image objects on input.
 }
 KNOWN_GAPS = {
-  'show': dict.fromkeys(('parser', 'renderer', 'template_source', 'thinking.values[]', 'thinking.default'), 'missing'),
-  'list': dict.fromkeys(('models[].remote_host', 'models[].remote_model'), 'missing'),
-  'chat': {**CACHE_GAPS, **TOKEN_BYTES_GAPS, **MESSAGE_GAPS},
-  'generate': {**CACHE_GAPS, **TOKEN_BYTES_GAPS},
+  'show': {},
+  'list': {},
+  'chat': MESSAGE_GAPS,
+  'generate': {},
   'chat stream': MESSAGE_GAPS,
-  'generate stream': CACHE_GAPS,
+  'generate stream': {},
 }
 
 
