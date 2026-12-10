@@ -435,7 +435,7 @@ class ChatResponse(BaseGenerateResponse):
   @classmethod
   def _remember_response_images(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> Message:
     message = handler(value)
-    if isinstance(value, Mapping) and (images := message.images):
+    if isinstance(value, Mapping) and isinstance(images := message.images, list) and images:
       message.images = [_ReturnedImage(image) if isinstance(image, str) else image for image in images]
     return message
 
