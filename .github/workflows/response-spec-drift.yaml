@@ -48,7 +48,7 @@ jobs:
           OWNER: ${{ vars.SDK_SCHEMA_OWNER }}
         run: |
           title='Python client is missing response fields from the latest Ollama spec'
-          issue=$(gh issue list --state all --author app/github-actions --search "in:title \"$title\" sort:created-desc" --json number,state,title,body |
+          issue=$(gh issue list --state all --author app/github-actions --search "in:title \"$title\" sort:created-desc" --json number,state,title,body,assignees |
             jq -c --arg title "$title" 'map(select(.title == $title)) | max_by([.state == "OPEN", .number]) // empty')
           number=$(jq -r '.number // empty' <<< "$issue")
           state=$(jq -r '.state // empty' <<< "$issue")
@@ -77,10 +77,20 @@ jobs:
             if [[ -n "$OWNER" ]]; then printf '\ncc @%s\n' "$OWNER"; fi
           } > "$body"
 
-          if [[ -n "$number" && "$(sed 1d <<< "$previous_body")" == "$(sed 1d "$body")" ]]; then
+          if [[ "$state" == OPEN ]]; then
+            if [[ "$(sed 1d <<< "$previous_body")" != "$(sed 1d "$body")" ]]; then
+              gh issue edit "$number" --body-file "$body"
+            fi
+          elif [[ -n "$number" && "$(sed 1d <<< "$previous_body")" == "$(sed 1d "$body")" ]]; then
             exit 0
-          elif [[ "$state" == OPEN ]]; then
-            gh issue edit "$number" --body-file "$body"
           else
-            gh issue create --title "$title" --body-file "$body"
+            url=$(gh issue create --title "$title" --body-file "$body")
+            printf '%s\n' "$url"
+            number=${url##*/}
+            issue='{}'
+          fi
+
+          if [[ -n "$OWNER" && "$OWNER" != */* ]] &&
+            ! jq -e --arg owner "$OWNER" 'any(.assignees[]?; (.login | ascii_downcase) == ($owner | ascii_downcase))' <<< "$issue" >/dev/null; then
+            gh issue edit "$number" --add-assignee "$OWNER" || echo '::warning::Could not assign SDK_SCHEMA_OWNER to the drift issue.'
           fi
