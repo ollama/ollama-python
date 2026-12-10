@@ -6,6 +6,7 @@ commit in tests/openapi-ref, then run pytest tests/test_response_fields.py.
 
 import json
 import os
+from collections import defaultdict
 from copy import deepcopy
 from functools import reduce
 from operator import getitem
@@ -63,11 +64,17 @@ def field_name(path):
   return ''.join('[]' if key == 0 else f'.{key}' for key in path).lstrip('.')
 
 
+class UnsupportedResponseSchemaError(ValueError):
+  def __init__(self, path, schema):
+    self.field = field_name(path)
+    super().__init__(f'Add a response sample for {self.field}: {schema}')
+
+
 def response_field_samples(spec, schema, path=(), seed=None):
   """Yield a field path, a reply containing it, and the value the SDK should expose."""
   schema = resolve(spec, schema)
   if {'allOf', 'prefixItems', 'patternProperties'} & schema.keys() or isinstance(schema.get('additionalProperties'), dict):
-    raise ValueError(f'Add a response sample for the schema at {field_name(path)}: {schema}')
+    raise UnsupportedResponseSchemaError(path, schema)
   field_type = schema.get('type')
   is_object = field_type in (None, 'object')
   if isinstance(field_type, list) and {'enum', 'oneOf', 'anyOf'}.isdisjoint(schema):
@@ -97,7 +104,7 @@ def response_field_samples(spec, schema, path=(), seed=None):
     else:
       values = SCALARS.get(field_type)
       if values is None:
-        raise ValueError(f'Add a response sample for {field_name(path)}: {schema}')
+        raise UnsupportedResponseSchemaError(path, schema)
     for value in values:
       yield path, value, value
 
@@ -118,7 +125,7 @@ def response_gaps(spec, case):
   call = getattr(client, method)
   args = [] if method == 'list' else ['example']
   kwargs = {'stream': stream} if method in ('chat', 'generate') else {}
-  gaps = {}
+  gaps = defaultdict(set)
   try:
     for path, payload, expected in response_field_samples(spec, response_schema(spec, case), seed=SEEDS[method]):
       name = field_name(path)
@@ -132,7 +139,7 @@ def response_gaps(spec, case):
         errors = exc.errors()
         if len(errors) != 1 or errors[0]['loc'] != path:
           raise
-        gaps[name] = errors[0]['type']
+        gaps[name].add(errors[0]['type'])
         continue
 
       # JSON mode accounts for SDK representations such as datetime and modelinfo.
@@ -140,12 +147,21 @@ def response_gaps(spec, case):
       try:
         actual = reduce(getitem, path, data)
       except (KeyError, IndexError):
-        gaps[name] = 'missing'
+        gaps[name].add('missing')
       else:
-        assert type(actual) is type(expected) and actual == expected, f'{case}.{name}: expected {expected!r}, got {actual!r}'
+        if type(actual) is not type(expected) or actual != expected:
+          gaps[name].add(f'expected {expected!r}, got {actual!r}')
   finally:
     client.close()
-  return gaps
+  return {field: ' / '.join(sorted(reasons)) for field, reasons in gaps.items()}
+
+
+def unexpected_fields(spec, case):
+  gaps = response_gaps(spec, case)
+  known = KNOWN_GAPS[case]
+  changes = {field: reason for field, reason in gaps.items() if known.get(field) != reason}
+  changes.update(dict.fromkeys(known.keys() - gaps.keys(), 'remove the resolved exception'))
+  return changes
 
 
 @pytest.fixture(scope='module')
@@ -159,12 +175,9 @@ def spec():
 
 @pytest.mark.parametrize('case', CASES)
 def test_response_fields(spec, case):
-  gaps = response_gaps(spec, case)
-  known = KNOWN_GAPS[case]
-  changes = [f'{field}: {reason}' for field, reason in gaps.items() if known.get(field) != reason]
-  changes.extend(f'{field}: remove the resolved exception' for field in known.keys() - gaps.keys())
+  changes = unexpected_fields(spec, case)
   if changes:
-    pytest.fail(f'{case}\n' + '\n'.join(sorted(changes)), pytrace=False)
+    pytest.fail(f'{case}\n' + '\n'.join(f'{field}: {changes[field]}' for field in sorted(changes)), pytrace=False)
 
 
 @pytest.mark.parametrize('case', ['list', 'generate stream'])

@@ -1,0 +1,82 @@
+name: update response spec
+
+on:
+  schedule:
+    - cron: '17 14 * * *'
+  workflow_dispatch:
+    inputs:
+      refresh_passing_pin:
+        description: Open a pin-only draft for release preparation when all covered fields pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-response-spec
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.fetch.outputs.ref }}
+      proposal: ${{ steps.plan.outputs.proposal }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - name: Fetch the pinned and latest specs
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref=$(gh api 'repos/ollama/ollama/commits?sha=main&path=docs/openapi.yaml&per_page=1' --jq '.[0].sha')
+          pinned=$(cat tests/openapi-ref)
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
+          base=https://raw.githubusercontent.com/ollama/ollama
+          curl -fsSL --retry 3 "$base/$pinned/docs/openapi.yaml" -o "$RUNNER_TEMP/pinned.yaml"
+          if [[ "$ref" != "$pinned" ]]; then
+            curl -fsSL --retry 3 "$base/$ref/docs/openapi.yaml" -o "$RUNNER_TEMP/latest.yaml"
+          fi
+      - name: Check the current pin
+        env:
+          OLLAMA_OPENAPI_SPEC: ${{ runner.temp }}/pinned.yaml
+        run: uv run --locked --python 3.12 --with pytest --with pyyaml python -m pytest -q tests/test_response_fields.py
+      - name: Replay the latest responses
+        if: steps.fetch.outputs.ref != steps.fetch.outputs.pinned
+        id: plan
+        run: |
+          uv run --locked --python 3.12 --with pytest --with pyyaml python tests/response_update.py \
+            "$RUNNER_TEMP/latest.yaml" > "$RUNNER_TEMP/proposal.json"
+          echo "proposal=$(cat "$RUNNER_TEMP/proposal.json")" >> "$GITHUB_OUTPUT"
+          echo "kind=$(jq -r .kind "$RUNNER_TEMP/proposal.json")" >> "$GITHUB_OUTPUT"
+          jq -r .body "$RUNNER_TEMP/proposal.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Report drift that needs a maintainer
+        if: steps.plan.outputs.kind == 'draft'
+        run: exit 1
+
+  update:
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.proposal != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Open or update the proposal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.ref_name }}
+          REF: ${{ needs.check.outputs.ref }}
+          PROPOSAL: ${{ needs.check.outputs.proposal }}
+          FOR_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_passing_pin }}
+          REVIEWER: ${{ vars.SDK_SCHEMA_REVIEWER }}
+        run: bash .github/scripts/response-spec-pr.sh
