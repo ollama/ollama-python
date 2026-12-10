@@ -122,12 +122,27 @@ def response_gaps(spec, case):
   try:
     for path, payload, expected in response_field_samples(spec, response_schema(spec, case), seed=SEEDS[method]):
       name = field_name(path)
-      http_response = httpx.Response(200, content=f'{json.dumps(payload)}\n', headers={'content-type': media})
+      if stream:
+        empty = {'message': {'role': 'assistant'}} if method == 'chat' else {}
+        first = {**empty, 'done': False}
+        final = {**empty, 'done': True, 'eval_count': 37}
+        if path[0] in ('message', 'response', 'thinking'):
+          first.update(payload, done=False)
+          part = 0
+        else:
+          final.update(payload)
+          part = 1
+        content = ''.join(f'{json.dumps(event)}\n' for event in (first, final))
+      else:
+        content = json.dumps(payload)
+      http_response = httpx.Response(200, content=content, headers={'content-type': media})
       try:
         result = call(*args, **kwargs)
         if stream:
-          (result,) = result
-          assert result.done is True
+          chunks = list(result)
+          assert [chunk.done for chunk in chunks] == [False, True]
+          assert chunks[1].eval_count == final['eval_count']
+          result = chunks[part]
       except ValidationError as exc:
         errors = exc.errors()
         if len(errors) != 1 or errors[0]['loc'] != path:
