@@ -72,12 +72,11 @@ jobs:
             printf 'Checked against [ollama/ollama@%s](https://github.com/ollama/ollama/blob/%s/docs/openapi.yaml).\n\n' "${REF:0:12}" "$REF"
             cat "$RUNNER_TEMP/drift.md"
             printf '\nFix the client, or record an accepted gap in `KNOWN_GAPS` in `tests/test_response_fields.py`. '
-            printf 'In the same PR, set `tests/openapi-ref` to the revision above or the latest Ollama spec revision you verified with the fix. '
+            printf 'In the same PR, set `tests/openapi-ref` to the Ollama revision you tested the fix against. '
             printf 'This issue closes once the client matches the latest spec; this workflow rewrites its description, so comment instead of editing it.\n'
             if [[ -n "$OWNER" ]]; then printf '\ncc @%s\n' "$OWNER"; fi
           } > "$body"
 
-          # Skip the first line, the revision, so a new upstream commit alone does not edit or reopen anything.
           if [[ -n "$number" && "$(sed 1d <<< "$previous_body")" == "$(sed 1d "$body")" ]]; then
             exit 0
           elif [[ "$state" == OPEN ]]; then
