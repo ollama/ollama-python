@@ -10,6 +10,8 @@ from pydantic import (
   ByteSize,
   ConfigDict,
   Field,
+  ValidatorFunctionWrapHandler,
+  field_validator,
   model_serializer,
 )
 from pydantic.json_schema import JsonSchemaValue
@@ -186,6 +188,10 @@ class Image(BaseModel):
         return self.value
       except Exception:
         raise ValueError('Invalid image data, expected base64 string or path to image file') from Exception
+
+
+class _ReturnedImage(str):
+  """A base64 image string received in a chat response."""
 
 
 class GenerateRequest(BaseGenerateRequest):
@@ -436,6 +442,14 @@ class ChatResponse(BaseGenerateResponse):
 
   logprobs: Optional[Sequence[Logprob]] = None
   'Log probabilities for generated tokens if requested.'
+
+  @field_validator('message', mode='wrap')
+  @classmethod
+  def _remember_response_images(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> Message:
+    message = handler(value)
+    if isinstance(value, Mapping) and isinstance(images := message.images, list) and images:
+      message.images = [_ReturnedImage(image) if isinstance(image, str) else image for image in images]
+    return message
 
 
 EmbedInput = Union[str, Mapping[str, Any], Sequence[Union[str, Mapping[str, Any]]]]
