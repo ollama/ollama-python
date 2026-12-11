@@ -14,8 +14,8 @@ def anyio_backend():
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize('variant', ['sync', 'async', 'module'])
-async def test_systemone_wire_and_answers(variant, monkeypatch):
+@pytest.mark.parametrize('variant,cached_count', [('sync', 12), ('async', 0), ('module', None)])
+async def test_systemone_wire_and_answers(variant, cached_count, monkeypatch):
   questions = {
     'team': {'type': 'choice', 'instructions': {'task': 'Route ticket'}, 'criteria': {'technical': None, 'billing': 'Payments'}},
     'refund': ollama.SystemOneNoulQuestion(instructions=['Refund requested?']),
@@ -44,6 +44,8 @@ async def test_systemone_wire_and_answers(variant, monkeypatch):
     },
     'usage': {'input_tokens': 123, 'output_tokens': 4},
   }
+  if cached_count is not None:
+    result['prompt_eval_cached_count'] = cached_count
 
   def handle(request):
     assert request.method == 'POST'
@@ -66,7 +68,8 @@ async def test_systemone_wire_and_answers(variant, monkeypatch):
   response = method(**kwargs, questions=questions)
   if inspect.isawaitable(response):
     response = await response
-  assert response.model_dump() == result
+  assert response.model_dump(exclude_unset=True) == result
+  assert response.prompt_eval_cached_count == cached_count
   assert isinstance(response.answers['team'], ollama.SystemOneChoiceAnswer)
   assert isinstance(response.answers['refund'], ollama.SystemOneNoulAnswer)
   assert isinstance(response.answers['urgency'], ollama.SystemOneScoreAnswer)
