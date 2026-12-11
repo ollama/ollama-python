@@ -323,9 +323,11 @@ class Message(SubscriptableBaseModel):
   thinking: Optional[str] = None
   'Thinking content. Only present when thinking is enabled.'
 
-  images: Optional[Sequence[Image]] = None
+  images: Optional[Sequence[Union[Image, str]]] = None
   """
   Optional list of image data for multimodal models.
+
+  Response images are base64-encoded strings.
 
   Valid input types are:
 

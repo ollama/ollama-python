@@ -30,15 +30,12 @@ ROUTES = {'show': ('post', '/api/show'), 'list': ('get', '/api/tags'), 'chat': (
 CASES = ['show', 'list', 'chat', 'generate', 'chat stream', 'generate stream']
 SCALARS = {'string': ['sample'], 'integer': [37, 0], 'number': [-0.5], 'boolean': [True, False], 'null': [None]}
 
-MESSAGE_GAPS = {
-  'message.images[]': 'model_type',  # Message.images expects wrapped Image objects on input.
-}
 KNOWN_GAPS = {
   'show': {},
   'list': {},
-  'chat': MESSAGE_GAPS,
+  'chat': {},
   'generate': {},
-  'chat stream': MESSAGE_GAPS,
+  'chat stream': {},
   'generate stream': {},
 }
 
