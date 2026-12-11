@@ -1,39 +1,39 @@
 """Print a Markdown report of SDK response differences against a new Ollama schema, or nothing if there are none."""
 
+import json
 import re
 import sys
+from hashlib import sha256
 from pathlib import Path
 
 import yaml
-from pydantic import ValidationError
-from test_response_fields import CASES, field_name, unexpected_fields
+from test_response_fields import CASES, describe_differences, unexpected_fields
 
 MAX_LISTED = 30
 
 
 def drift_report(latest):
-  issues = []
+  issues = {}
   for case in CASES:
-    try:
-      changes = unexpected_fields(latest, case)
-    except ValidationError as exc:
-      changes = {field_name(error['loc']): error['type'] for error in exc.errors()}
-    issues.extend((case, field, reason) for field, reason in changes.items())
+    issues.update(((case, field), differences) for field, differences in unexpected_fields(latest, case).items())
   if not issues:
     return ''
 
   details = []
-  for case, field, reason in sorted(issues):
+  findings = []
+  for (case, field), differences in sorted(issues.items()):
+    findings.extend((case, field, reason) for reason in sorted({difference.reason for difference in differences}))
     # Field names and reasons come from the upstream spec, so keep them from breaking out of the Markdown.
     label = re.sub(r'[^A-Za-z0-9_.\[\]-]', '?', field)[:120] or '(response)'
-    detail = reason.replace('`', "'").replace('\n', ' ')[:180]
+    detail = describe_differences(differences).replace('`', "'").replace('\n', ' ')[:180]
     details.append(f'- {case} `{label}` — `{detail}`')
   print('\n'.join(details), file=sys.stderr)
 
   report = 'The synchronous Python client differs from the latest Ollama spec:\n\n' + '\n'.join(details[:MAX_LISTED]) + '\n'
   if len(details) > MAX_LISTED:
     report += f'\nThe workflow log lists all {len(details)} differences.\n'
-  return report
+  fingerprint = sha256(json.dumps(findings).encode()).hexdigest()
+  return f'{report}\n<!-- sdk-response-drift: {fingerprint} -->\n'
 
 
 if __name__ == '__main__':

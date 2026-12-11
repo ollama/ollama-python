@@ -26,7 +26,10 @@ def test_missing_counter_is_reported_for_both_generate_responses(latest):
   assert '- generate stream `draft_eval_count` — `missing`' in report
 
 
-@pytest.mark.parametrize('schema', [{'allOf': [{'type': 'object'}]}, {'type': 'object', 'additionalProperties': {'type': 'integer'}}])
+@pytest.mark.parametrize(
+  'schema',
+  [{'allOf': [{'type': 'object'}]}, {'type': 'object', 'additionalProperties': {'type': 'integer'}}, {'type': 'array'}, {'type': 'array', 'items': True}],
+)
 def test_unknown_schema_does_not_hide_other_gaps(latest, schema):
   props = response_schema(latest, 'generate')['properties']
   props['metadata'] = schema
@@ -36,6 +39,20 @@ def test_unknown_schema_does_not_hide_other_gaps(latest, schema):
   assert '`one_count` — `missing`' in report
 
 
+def test_nested_validation_errors_do_not_hide_other_gaps(latest, monkeypatch):
+  monkeypatch.setitem(KNOWN_GAPS, 'generate', {'logprobs[].bytes[]': 'missing'})
+  props = response_schema(latest, 'generate')['properties']
+  props['first_count'] = {'type': 'integer'}
+  props['logprobs'] = {'type': 'array', 'items': {'enum': [{}]}}
+  props['last_count'] = {'type': 'integer'}
+  report = response_update.drift_report(latest)
+  assert '`first_count` — `missing`' in report
+  assert '`logprobs[].token` — `validation:missing`' in report
+  assert '`logprobs[].logprob` — `validation:missing`' in report
+  assert '`last_count` — `missing`' in report
+  assert 'remove the resolved exception' not in report
+
+
 def test_long_reports_are_truncated(latest):
   props = response_schema(latest, 'generate')['properties']
   for i in range(response_update.MAX_LISTED + 5):
@@ -43,6 +60,32 @@ def test_long_reports_are_truncated(latest):
   report = response_update.drift_report(latest)
   assert sum(line.startswith('- ') for line in report.splitlines()) == response_update.MAX_LISTED
   assert f'lists all {response_update.MAX_LISTED + 5} differences' in report
+
+
+def test_fingerprint_changes_for_differences_beyond_the_display_limit(latest):
+  props = response_schema(latest, 'generate')['properties']
+  for i in range(response_update.MAX_LISTED):
+    props[f'count_{i:02}'] = {'type': 'integer'}
+  props['tail_a'] = {'type': 'integer'}
+  first_text, first_fingerprint = response_update.drift_report(latest).rsplit('\n\n', 1)
+  props['tail_b'] = props.pop('tail_a')
+  second_text, second_fingerprint = response_update.drift_report(latest).rsplit('\n\n', 1)
+  assert first_text == second_text
+  assert first_fingerprint != second_fingerprint
+
+
+def test_fingerprint_uses_stable_reasons(latest):
+  props = response_schema(latest, 'generate')['properties']
+  props['done'] = {'enum': [1]}
+  first_text, first_fingerprint = response_update.drift_report(latest).rsplit('\n\n', 1)
+  props['done']['enum'] = ['yes']
+  second_text, second_fingerprint = response_update.drift_report(latest).rsplit('\n\n', 1)
+  assert first_text != second_text
+  assert first_fingerprint == second_fingerprint
+
+  props['done']['enum'] = ['invalid']
+  _, third_fingerprint = response_update.drift_report(latest).rsplit('\n\n', 1)
+  assert first_fingerprint != third_fingerprint
 
 
 def test_field_names_cannot_break_markdown(latest):

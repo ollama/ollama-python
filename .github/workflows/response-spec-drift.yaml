@@ -42,6 +42,7 @@ jobs:
             "$RUNNER_TEMP/latest.yaml" > "$RUNNER_TEMP/drift.md"
           cat "$RUNNER_TEMP/drift.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Open, update or close the drift issue
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ steps.fetch.outputs.ref }}
@@ -54,10 +55,10 @@ jobs:
           state=$(jq -r '.state // empty' <<< "$issue")
           previous_body=$(jq -r '.body // empty' <<< "$issue")
           body="$RUNNER_TEMP/issue.md"
+          resolved='<!-- sdk-response-drift: resolved -->'
 
           if [[ ! -s "$RUNNER_TEMP/drift.md" ]]; then
             # A clean run ends this episode, even if a maintainer already closed the issue.
-            resolved='<!-- sdk-response-drift: resolved -->'
             if [[ -n "$number" && "$previous_body" != *"$resolved"* ]]; then
               printf '%s\n\n%s\n' "$previous_body" "$resolved" > "$body"
               gh issue edit "$number" --body-file "$body"
@@ -67,6 +68,10 @@ jobs:
             fi
             exit 0
           fi
+
+          fingerprint_pattern='^<!-- sdk-response-drift: [0-9a-f]{64} -->$'
+          fingerprint=$(grep -E "$fingerprint_pattern" "$RUNNER_TEMP/drift.md")
+          previous_fingerprint=$(sed -nE "/$fingerprint_pattern/p" <<< "$previous_body")
 
           {
             printf 'Checked against [ollama/ollama@%s](https://github.com/ollama/ollama/blob/%s/docs/openapi.yaml).\n\n' "${REF:0:12}" "$REF"
@@ -81,7 +86,7 @@ jobs:
             if [[ "$(sed 1d <<< "$previous_body")" != "$(sed 1d "$body")" ]]; then
               gh issue edit "$number" --body-file "$body"
             fi
-          elif [[ -n "$number" && "$(sed 1d <<< "$previous_body")" == "$(sed 1d "$body")" ]]; then
+          elif [[ -n "$number" && "$previous_body" != *"$resolved"* && "$previous_fingerprint" == "$fingerprint" ]]; then
             exit 0
           else
             url=$(gh issue create --title "$title" --body-file "$body")

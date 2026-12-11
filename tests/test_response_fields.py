@@ -8,6 +8,7 @@ import json
 import os
 from collections import defaultdict
 from copy import deepcopy
+from dataclasses import dataclass
 from functools import reduce
 from operator import getitem
 from pathlib import Path
@@ -58,6 +59,16 @@ def field_name(path):
   return ''.join('[]' if key == 0 else f'.{key}' for key in path).lstrip('.')
 
 
+@dataclass(frozen=True)
+class Difference:
+  reason: str
+  detail: str = ''
+
+
+def describe_differences(differences):
+  return ' / '.join(sorted({difference.detail or difference.reason for difference in differences}))
+
+
 # Expected value for a field whose schema has no sample yet.
 UNSUPPORTED = object()
 
@@ -79,7 +90,11 @@ def response_field_samples(spec, schema, path=(), seed=None):
       for location, fragment, value in response_field_samples(spec, child, (*path, key), seed.get(key)):
         yield location, {**seed, key: fragment}, value
   elif field_type == 'array':
-    for location, fragment, value in response_field_samples(spec, schema['items'], (*path, 0), seed[0] if seed else None):
+    items = schema.get('items')
+    if not isinstance(items, dict):
+      yield path, None, UNSUPPORTED
+      return
+    for location, fragment, value in response_field_samples(spec, items, (*path, 0), seed[0] if seed else None):
       yield location, [fragment], value
   elif 'oneOf' in schema or 'anyOf' in schema:
     for variant in schema.get('oneOf', schema.get('anyOf', [])):
@@ -119,11 +134,13 @@ def response_gaps(spec, case):
   args = [] if method == 'list' else ['example']
   kwargs = {'stream': stream} if method in ('chat', 'generate') else {}
   gaps = defaultdict(set)
+  unchecked = set()
   try:
     for path, payload, expected in response_field_samples(spec, response_schema(spec, case), seed=SEEDS[method]):
       name = field_name(path)
       if expected is UNSUPPORTED:
-        gaps[name].add('add a response sample for this schema')
+        gaps[name].add(Difference('unsupported_schema', 'add a response sample for this schema'))
+        unchecked.add(name)
         continue
       http_response = httpx.Response(200, content=f'{json.dumps(payload)}\n', headers={'content-type': media})
       try:
@@ -132,10 +149,9 @@ def response_gaps(spec, case):
           (result,) = result
           assert result.done is True
       except ValidationError as exc:
-        errors = exc.errors()
-        if len(errors) != 1 or errors[0]['loc'] != path:
-          raise
-        gaps[name].add(errors[0]['type'])
+        unchecked.add(name)
+        for error in exc.errors(include_url=False, include_context=False, include_input=False):
+          gaps[field_name(error['loc'])].add(Difference(f'validation:{error["type"]}'))
         continue
 
       # JSON mode accounts for SDK representations such as datetime and modelinfo.
@@ -143,20 +159,23 @@ def response_gaps(spec, case):
       try:
         actual = reduce(getitem, path, data)
       except (KeyError, IndexError):
-        gaps[name].add('missing')
+        gaps[name].add(Difference('missing'))
       else:
         if type(actual) is not type(expected) or actual != expected:
-          gaps[name].add(f'expected {expected!r}, got {actual!r}')
+          gaps[name].add(Difference('value_mismatch', f'expected {expected!r}, got {actual!r}'))
   finally:
     client.close()
-  return {field: ' / '.join(sorted(reasons)) for field, reasons in gaps.items()}
+  return gaps, unchecked
 
 
 def unexpected_fields(spec, case):
-  gaps = response_gaps(spec, case)
+  gaps, unchecked = response_gaps(spec, case)
   known = KNOWN_GAPS[case]
-  changes = {field: reason for field, reason in gaps.items() if known.get(field) != reason}
-  changes.update(dict.fromkeys(known.keys() - gaps.keys(), 'remove the resolved exception'))
+  changes = {field: differences for field, differences in gaps.items() if {difference.reason for difference in differences} != {known.get(field)}}
+  for field in known.keys() - gaps.keys():
+    # An unchecked parent can hide a known gap anywhere below it.
+    if not any(not parent or field == parent or field.startswith((f'{parent}.', f'{parent}[')) for parent in unchecked):
+      changes[field] = {Difference('resolved_exception', 'remove the resolved exception')}
   return changes
 
 
@@ -173,14 +192,14 @@ def spec():
 def test_response_fields(spec, case):
   changes = unexpected_fields(spec, case)
   if changes:
-    pytest.fail(f'{case}\n' + '\n'.join(f'{field}: {changes[field]}' for field in sorted(changes)), pytrace=False)
+    pytest.fail(f'{case}\n' + '\n'.join(f'{field}: {describe_differences(changes[field])}' for field in sorted(changes)), pytrace=False)
 
 
 @pytest.mark.parametrize('case', ['list', 'generate stream'])
 def test_new_response_field_is_reported(spec, case):
   changed = deepcopy(spec)
   response_schema(changed, case)['properties']['example_new_metric'] = {'type': 'integer'}
-  assert response_gaps(changed, case)['example_new_metric'] == 'missing'
+  assert unexpected_fields(changed, case)['example_new_metric'] == {Difference('missing')}
 
 
 @pytest.mark.parametrize(
