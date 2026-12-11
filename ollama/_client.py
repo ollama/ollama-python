@@ -195,15 +195,19 @@ class Client(BaseClient):
             raise ResponseError(e.response.text, e.response.status_code) from None
 
           done = False
+          success = False
           for line in r.iter_lines():
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
             done = done or part.get('done') is True
+            success = success or part.get('status') == 'success'
             yield cls(**part)
 
           if cls in (ChatResponse, GenerateResponse) and not done:
             raise ResponseError('Response stream ended without a final done record')
+          if cls is ProgressResponse and not success:
+            raise ResponseError('Response stream ended without a final success status')
 
       return inner()
 
@@ -833,15 +837,19 @@ class AsyncClient(BaseClient):
             raise ResponseError(e.response.text, e.response.status_code) from None
 
           done = False
+          success = False
           async for line in r.aiter_lines():
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
             done = done or part.get('done') is True
+            success = success or part.get('status') == 'success'
             yield cls(**part)
 
           if cls in (ChatResponse, GenerateResponse) and not done:
             raise ResponseError('Response stream ended without a final done record')
+          if cls is ProgressResponse and not success:
+            raise ResponseError('Response stream ended without a final success status')
 
       return inner()
 
