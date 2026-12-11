@@ -268,6 +268,9 @@ class TokenLogprob(SubscriptableBaseModel):
   logprob: float
   'Log probability for the token.'
 
+  bytes: Optional[Sequence[int]] = None
+  'Raw bytes of the token.'
+
 
 class Logprob(TokenLogprob):
   top_logprobs: Optional[Sequence[TokenLogprob]] = None
@@ -278,6 +281,9 @@ class GenerateResponse(BaseGenerateResponse):
   """
   Response returned by generate requests.
   """
+
+  prompt_eval_cached_count: Optional[int] = None
+  'Number of prompt tokens read from the cache.'
 
   response: Optional[str] = None
   'Response content. When streaming, this contains a fragment of the response.'
@@ -346,6 +352,9 @@ class Message(SubscriptableBaseModel):
 
       name: str
       'Name of the function.'
+
+      description: Optional[str] = None
+      'Description of the called function.'
 
       arguments: Mapping[str, Any]
       'Arguments of the function.'
@@ -418,6 +427,9 @@ class ChatResponse(BaseGenerateResponse):
   """
   Response returned by chat requests.
   """
+
+  prompt_eval_cached_count: Optional[int] = None
+  'Number of prompt tokens read from the cache.'
 
   message: Message
   'Response message.'
@@ -529,6 +541,8 @@ class ListResponse(SubscriptableBaseModel):
   class Model(SubscriptableBaseModel):
     name: Optional[str] = None
     model: Optional[str] = None
+    remote_model: Optional[str] = None
+    remote_host: Optional[str] = None
     modified_at: Optional[datetime] = None
     digest: Optional[str] = None
     size: Optional[ByteSize] = None
@@ -579,6 +593,15 @@ class ShowResponse(SubscriptableBaseModel):
     name: str
     type: str
     shape: List[int]
+
+  class Thinking(SubscriptableBaseModel):
+    values: Sequence[Union[bool, str]]
+    default: Union[bool, str]
+
+  thinking: Optional[Thinking] = None
+  parser: Optional[str] = None
+  renderer: Optional[str] = None
+  template_source: Optional[str] = None
 
   modified_at: Optional[datetime] = None
 
