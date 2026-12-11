@@ -549,6 +549,8 @@ class ModelDetails(SubscriptableBaseModel):
   families: Optional[Sequence[str]] = None
   parameter_size: Optional[str] = None
   quantization_level: Optional[str] = None
+  runner: Optional[str] = None
+  'Runner selected for this model, when reported by Ollama.'
 
 
 class ListResponse(SubscriptableBaseModel):
