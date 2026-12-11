@@ -43,6 +43,7 @@ config-path = 'none'
 [tool.ruff]
 line-length = 320 
 indent-width = 2
+extend-exclude = ['002']
 
 [tool.ruff.format]
 quote-style = 'single'
