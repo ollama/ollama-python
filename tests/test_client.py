@@ -35,29 +35,61 @@ class PrefixPattern(URIPattern):
     return uri.startswith(self.prefix)
 
 
-@pytest.fixture(params=['chat', 'generate'])
-def incomplete_stream_endpoint(httpserver: HTTPServer, request):
-  endpoint = request.param
+@pytest.fixture(
+  params=[
+    pytest.param(('chat', None), id='chat-eof'),
+    pytest.param(('generate', None), id='generate-eof'),
+    pytest.param(('generate', 'generation interrupted'), id='generate-error'),
+  ]
+)
+def failed_stream(httpserver: HTTPServer, request):
+  endpoint, error = request.param
   output = {'message': {'role': 'assistant', 'content': 'partial'}} if endpoint == 'chat' else {'response': 'partial'}
-  chunk = {'model': 'dummy', 'done': False, **output}
-  httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST').respond_with_data(json.dumps(chunk) + '\n', content_type='application/x-ndjson')
-  return endpoint
+  first = {'model': 'dummy', 'done': False, **output}
+  chunks = [first]
+  if error:
+    chunks.append({'error': error})
+  body = ''.join(f'{json.dumps(chunk)}\n' for chunk in chunks)
+  httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST').respond_with_data(body, content_type='application/x-ndjson')
+  return endpoint, first, error or 'without a final done record'
 
 
-def test_client_incomplete_stream(httpserver: HTTPServer, incomplete_stream_endpoint):
-  client = Client(httpserver.url_for('/'))
-  response = getattr(client, incomplete_stream_endpoint)('dummy', stream=True)
-  assert next(response).done is False
-  with pytest.raises(ResponseError, match='without a final done record'):
-    next(response)
+def test_client_stream_failure(httpserver: HTTPServer, failed_stream):
+  endpoint, first, error = failed_stream
+  with Client(httpserver.url_for('/')) as client:
+    response = getattr(client, endpoint)('dummy', stream=True)
+    assert next(response).model_dump(exclude_unset=True) == first
+    with pytest.raises(ResponseError, match=error):
+      next(response)
 
 
-async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete_stream_endpoint):
-  client = AsyncClient(httpserver.url_for('/'))
-  response = await getattr(client, incomplete_stream_endpoint)('dummy', stream=True)
-  assert (await response.__anext__()).done is False
-  with pytest.raises(ResponseError, match='without a final done record'):
-    await response.__anext__()
+async def test_async_client_stream_failure(httpserver: HTTPServer, failed_stream):
+  endpoint, first, error = failed_stream
+  async with AsyncClient(httpserver.url_for('/')) as client:
+    response = await getattr(client, endpoint)('dummy', stream=True)
+    assert (await anext(response)).model_dump(exclude_unset=True) == first
+    with pytest.raises(ResponseError, match=error):
+      await anext(response)
+
+
+@pytest.mark.parametrize(
+  ('endpoint', 'output'),
+  [
+    ('chat', {'message': {'role': 'assistant', 'content': 'A city', 'thinking': 'Look it up', 'tool_calls': [{'function': {'name': 'lookup', 'arguments': {'city': 'Paris'}}}]}}),
+    ('generate', {'response': 'A city', 'thinking': 'Look it up'}),
+  ],
+)
+async def test_async_client_stream_fields(httpserver: HTTPServer, endpoint, output):
+  first = {'done': False, **output}
+  final = {'done': True, 'eval_count': 37}
+  if endpoint == 'chat':
+    final['message'] = {'role': 'assistant', 'content': ''}
+  body = ''.join(f'{json.dumps(chunk)}\n' for chunk in (first, final))
+  httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST').respond_with_data(body, content_type='application/x-ndjson')
+
+  async with AsyncClient(httpserver.url_for('/')) as client:
+    response = await getattr(client, endpoint)('dummy', stream=True)
+    assert [chunk.model_dump(exclude_unset=True) async for chunk in response] == [first, final]
 
 
 def test_client_show_verbose(httpserver: HTTPServer):
