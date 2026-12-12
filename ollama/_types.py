@@ -612,6 +612,12 @@ class ShowResponse(SubscriptableBaseModel):
     values: Sequence[Union[bool, str]]
     default: Union[bool, str]
 
+  class ManifestSummary(SubscriptableBaseModel):
+    digest: Optional[str] = None
+    runner: Optional[str] = None
+    format: Optional[str] = None
+    selected: Optional[bool] = None
+
   thinking: Optional[Thinking] = None
   parser: Optional[str] = None
   renderer: Optional[str] = None
@@ -636,6 +642,9 @@ class ShowResponse(SubscriptableBaseModel):
   capabilities: Optional[List[str]] = None
 
   tensors: Optional[List[Tensor]] = None
+
+  manifests: Optional[Sequence[ManifestSummary]] = None
+  'Available local manifest variants for tags with multiple runners.'
 
 
 class ProcessResponse(SubscriptableBaseModel):
