@@ -584,6 +584,8 @@ class Client(BaseClient):
     parameters: Optional[Union[Mapping[str, Any], Options]] = None,
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    draft_files: Optional[Dict[str, str]] = None,
+    draft_quantize: Optional[str] = None,
     stream: Literal[False] = False,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
@@ -604,6 +606,8 @@ class Client(BaseClient):
     parameters: Optional[Union[Mapping[str, Any], Options]] = None,
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    draft_files: Optional[Dict[str, str]] = None,
+    draft_quantize: Optional[str] = None,
     stream: Literal[True] = True,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
@@ -623,6 +627,8 @@ class Client(BaseClient):
     parameters: Optional[Union[Mapping[str, Any], Options]] = None,
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    draft_files: Optional[Dict[str, str]] = None,
+    draft_quantize: Optional[str] = None,
     stream: bool = False,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
@@ -632,6 +638,8 @@ class Client(BaseClient):
     Raises `ResponseError` if the request could not be fulfilled.
 
     Returns `ProgressResponse` if `stream` is `False`, otherwise returns a `ProgressResponse` generator.
+
+    Pass uploaded draft model file digests in `draft_files`. Use `draft_quantize` to quantize a Safetensors draft during import.
     """
     return self._request(
       ProgressResponse,
@@ -643,6 +651,8 @@ class Client(BaseClient):
         quantize=quantize,
         from_=from_,
         files=files,
+        draft_files=draft_files,
+        draft_quantize=draft_quantize,
         adapters=adapters,
         license=license,
         template=template,
@@ -1262,6 +1272,8 @@ class AsyncClient(BaseClient):
     parameters: Optional[Union[Mapping[str, Any], Options]] = None,
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    draft_files: Optional[Dict[str, str]] = None,
+    draft_quantize: Optional[str] = None,
     stream: Literal[False] = False,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
@@ -1282,6 +1294,8 @@ class AsyncClient(BaseClient):
     parameters: Optional[Union[Mapping[str, Any], Options]] = None,
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    draft_files: Optional[Dict[str, str]] = None,
+    draft_quantize: Optional[str] = None,
     stream: Literal[True] = True,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
@@ -1301,6 +1315,8 @@ class AsyncClient(BaseClient):
     parameters: Optional[Union[Mapping[str, Any], Options]] = None,
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    draft_files: Optional[Dict[str, str]] = None,
+    draft_quantize: Optional[str] = None,
     stream: bool = False,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
@@ -1310,6 +1326,8 @@ class AsyncClient(BaseClient):
     Raises `ResponseError` if the request could not be fulfilled.
 
     Returns `ProgressResponse` if `stream` is `False`, otherwise returns a `ProgressResponse` generator.
+
+    Pass uploaded draft model file digests in `draft_files`. Use `draft_quantize` to quantize a Safetensors draft during import.
     """
 
     return await self._request(
@@ -1322,6 +1340,8 @@ class AsyncClient(BaseClient):
         quantize=quantize,
         from_=from_,
         files=files,
+        draft_files=draft_files,
+        draft_quantize=draft_quantize,
         adapters=adapters,
         license=license,
         template=template,
