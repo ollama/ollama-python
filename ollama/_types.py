@@ -631,6 +631,9 @@ class ShowResponse(SubscriptableBaseModel):
 
   modelinfo: Optional[Mapping[str, Any]] = Field(alias='model_info')
 
+  serving_context_length: Optional[int] = None
+  'Configured local context limit per request, when known.'
+
   parameters: Optional[str] = None
 
   capabilities: Optional[List[str]] = None
