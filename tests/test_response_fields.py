@@ -22,17 +22,21 @@ TOKEN = {'token': 'x', 'logprob': -0.5}
 LOGPROBS = [{**TOKEN, 'top_logprobs': [TOKEN]}]
 SEEDS = {
   'show': {'model_info': {'general.architecture': 'test'}, 'details': {'family': 'test'}, 'thinking': {'values': [False], 'default': False}},
+  'ps': {'models': [{'details': {'family': 'test'}}]},
+  'embed': {'embeddings': [[0.25]]},
   'list': {'models': []},  # The SDK requires models even when the spec does not.
   'chat': {'done': True, 'message': {'role': 'assistant', 'tool_calls': [{'function': {'name': 'lookup', 'arguments': {'city': 'Paris'}}}]}, 'logprobs': LOGPROBS},
   'generate': {'done': True, 'logprobs': LOGPROBS},
 }
-ROUTES = {'show': ('post', '/api/show'), 'list': ('get', '/api/tags'), 'chat': ('post', '/api/chat'), 'generate': ('post', '/api/generate')}
-CASES = ['show', 'list', 'chat', 'generate', 'chat stream', 'generate stream']
+ROUTES = {'show': ('post', '/api/show'), 'list': ('get', '/api/tags'), 'ps': ('get', '/api/ps'), 'embed': ('post', '/api/embed'), 'chat': ('post', '/api/chat'), 'generate': ('post', '/api/generate')}
+CASES = ['show', 'list', 'ps', 'embed', 'chat', 'generate', 'chat stream', 'generate stream']
 SCALARS = {'string': ['sample'], 'integer': [37, 0], 'number': [-0.5], 'boolean': [True, False], 'null': [None]}
 
 KNOWN_GAPS = {
   'show': {},
   'list': {},
+  'ps': {},
+  'embed': {},
   'chat': {},
   'generate': {},
   'chat stream': {},
@@ -82,7 +86,7 @@ def response_field_samples(spec, schema, path=(), seed=None):
     name = path[-1] if path else None
     if 'enum' in schema:
       values = schema['enum']
-    elif field_type in (None, 'string') and (schema.get('format') == 'date-time' or name in ('created_at', 'modified_at')):
+    elif field_type in (None, 'string') and (schema.get('format') == 'date-time' or name in ('created_at', 'modified_at', 'expires_at')):
       values = ['2026-01-02T03:04:05Z']
     elif field_type in (None, 'boolean') and name == 'done':
       values = [True]
@@ -110,7 +114,7 @@ def response_gaps(spec, case):
 
   client = Client('http://ollama.test', transport=httpx.MockTransport(reply))
   call = getattr(client, method)
-  args = [] if method == 'list' else ['example']
+  args = [] if method in ('list', 'ps') else ['example']
   kwargs = {'stream': stream} if method in ('chat', 'generate') else {}
   gaps = {}
   try:
@@ -161,7 +165,7 @@ def test_response_fields(spec, case):
     pytest.fail(f'{case}\n' + '\n'.join(sorted(changes)), pytrace=False)
 
 
-@pytest.mark.parametrize('case', ['list', 'generate stream'])
+@pytest.mark.parametrize('case', ['list', 'generate stream', 'embed', 'ps'])
 def test_new_response_field_is_reported(spec, case):
   changed = deepcopy(spec)
   response_schema(changed, case)['properties']['example_new_metric'] = {'type': 'integer'}
