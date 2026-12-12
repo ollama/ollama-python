@@ -199,7 +199,7 @@ def test_client_chat_stream(httpserver: HTTPServer):
     assert part['message']['content'] == next(it)
 
 
-@pytest.mark.parametrize('message_format', ('dict', 'pydantic_model'))
+@pytest.mark.parametrize('message_format', ('dict', 'pydantic_model', 'raw_message'))
 @pytest.mark.parametrize('file_style', ('path', 'bytes'))
 def test_client_chat_images(httpserver: HTTPServer, message_format: str, file_style: str, tmp_path):
   from ollama._types import Image, Message
@@ -236,10 +236,12 @@ def test_client_chat_images(httpserver: HTTPServer, message_format: str, file_st
   elif file_style == 'path':
     image_path = tmp_path / 'transparent.png'
     image_path.write_bytes(PNG_BYTES)
-    image_content = str(image_path)
+    image_content = image_path if message_format == 'raw_message' else str(image_path)
 
   if message_format == 'pydantic_model':
     messages = [Message(role='user', content='Why is the sky blue?', images=[Image(value=image_content)])]
+  elif message_format == 'raw_message':
+    messages = [Message(role='user', content='Why is the sky blue?', images=[image_content])]
   elif message_format == 'dict':
     messages = [{'role': 'user', 'content': 'Why is the sky blue?', 'images': [image_content]}]
   else:
@@ -249,6 +251,12 @@ def test_client_chat_images(httpserver: HTTPServer, message_format: str, file_st
   assert response['model'] == 'dummy'
   assert response['message']['role'] == 'assistant'
   assert response['message']['content'] == "I don't know."
+
+
+@pytest.mark.parametrize('raw', [b'abcd', bytearray(b'abcd'), memoryview(b'abcd')])
+def test_message_distinguishes_image_bytes_from_base64_text(raw):
+  message = Message(role='user', images=[raw, 'abcd'])
+  assert message.model_dump()['images'] == ['YWJjZA==', 'abcd']
 
 
 def test_client_chat_encodes_file_added_to_response_images(httpserver: HTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

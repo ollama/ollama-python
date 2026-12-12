@@ -2,11 +2,13 @@ import contextlib
 import json
 from base64 import b64decode, b64encode
 from datetime import datetime
+from os import PathLike, fsdecode
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
 from pydantic import (
   BaseModel,
+  BeforeValidator,
   ByteSize,
   ConfigDict,
   Field,
@@ -315,6 +317,14 @@ class GenerateResponse(BaseGenerateResponse):
   'Total number of steps (for image generation streaming).'
 
 
+def _normalize_message_image(value: Any) -> Any:
+  if isinstance(value, (bytes, bytearray, memoryview)):
+    return Image(value=bytes(value))
+  if isinstance(value, PathLike):
+    return Image(value=Path(fsdecode(value)))
+  return value
+
+
 class Message(SubscriptableBaseModel):
   """
   Chat message.
@@ -329,7 +339,7 @@ class Message(SubscriptableBaseModel):
   thinking: Optional[str] = None
   'Thinking content. Only present when thinking is enabled.'
 
-  images: Optional[Sequence[Union[Image, str]]] = None
+  images: Optional[Sequence[Annotated[Union[Image, str], BeforeValidator(_normalize_message_image)]]] = None
   """
   Optional list of image data for multimodal models.
 
