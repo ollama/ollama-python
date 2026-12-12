@@ -547,6 +547,8 @@ class ModelDetails(SubscriptableBaseModel):
   format: Optional[str] = None
   family: Optional[str] = None
   families: Optional[Sequence[str]] = None
+  context_length: Optional[int] = None
+  embedding_length: Optional[int] = None
   parameter_size: Optional[str] = None
   quantization_level: Optional[str] = None
 
