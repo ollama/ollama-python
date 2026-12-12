@@ -588,6 +588,7 @@ class Client(BaseClient):
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
+    combine: Optional[Sequence[str]] = None,
   ) -> ProgressResponse: ...
 
   @overload
@@ -608,6 +609,7 @@ class Client(BaseClient):
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
+    combine: Optional[Sequence[str]] = None,
   ) -> Iterator[ProgressResponse]: ...
 
   def create(
@@ -627,8 +629,11 @@ class Client(BaseClient):
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
+    combine: Optional[Sequence[str]] = None,
   ) -> Union[ProgressResponse, Iterator[ProgressResponse]]:
     """
+    Pass `combine` to create a manifest list from existing local model tags.
+
     Raises `ResponseError` if the request could not be fulfilled.
 
     Returns `ProgressResponse` if `stream` is `False`, otherwise returns a `ProgressResponse` generator.
@@ -652,6 +657,7 @@ class Client(BaseClient):
         renderer=renderer,
         parser=parser,
         capabilities=capabilities,
+        combine=combine,
       ).model_dump(exclude_none=True),
       stream=stream,
     )
@@ -1266,6 +1272,7 @@ class AsyncClient(BaseClient):
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
+    combine: Optional[Sequence[str]] = None,
   ) -> ProgressResponse: ...
 
   @overload
@@ -1286,6 +1293,7 @@ class AsyncClient(BaseClient):
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
+    combine: Optional[Sequence[str]] = None,
   ) -> AsyncIterator[ProgressResponse]: ...
 
   async def create(
@@ -1305,8 +1313,11 @@ class AsyncClient(BaseClient):
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
+    combine: Optional[Sequence[str]] = None,
   ) -> Union[ProgressResponse, AsyncIterator[ProgressResponse]]:
     """
+    Pass `combine` to create a manifest list from existing local model tags.
+
     Raises `ResponseError` if the request could not be fulfilled.
 
     Returns `ProgressResponse` if `stream` is `False`, otherwise returns a `ProgressResponse` generator.
@@ -1331,6 +1342,7 @@ class AsyncClient(BaseClient):
         renderer=renderer,
         parser=parser,
         capabilities=capabilities,
+        combine=combine,
       ).model_dump(exclude_none=True),
       stream=stream,
     )
