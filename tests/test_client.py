@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from httpx import MockTransport
 from httpx import Response as httpxResponse
 from pydantic import BaseModel
 from pytest_httpserver import HTTPServer, URIPattern
@@ -943,6 +944,39 @@ def test_client_create_from_library(httpserver: HTTPServer):
 
   response = client.create('dummy', from_='llama2')
   assert response['status'] == 'success'
+
+
+@pytest.mark.parametrize('client_type', [Client, AsyncClient])
+@pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize('format_, draft_quantize', [('gguf', None), ('safetensors', 'int4')])
+async def test_create_sends_draft_weights(client_type, stream, format_, draft_quantize):
+  model_blob = 'sha256:' + '1' * 64
+  draft_blob = 'sha256:' + '2' * 64
+  files = {f'model.{format_}': model_blob}
+  draft_files = {f'model.{format_}': draft_blob}
+  if format_ == 'safetensors':
+    files['config.json'] = 'sha256:' + '3' * 64
+    draft_files['config.json'] = 'sha256:' + '4' * 64
+  expected = {'model': 'with-draft', 'stream': stream, 'files': files, 'draft_files': draft_files}
+  if draft_quantize is not None:
+    expected['draft_quantize'] = draft_quantize
+
+  def handle(request):
+    assert request.method == 'POST'
+    assert request.url.path == '/api/create'
+    assert json.loads(request.content) == expected
+    if stream:
+      return httpxResponse(200, text='{"status":"writing manifest"}\n{"status":"success"}\n', headers={'content-type': 'application/x-ndjson'})
+    return httpxResponse(200, json={'status': 'success'})
+
+  response = client_type(transport=MockTransport(handle)).create('with-draft', files=files, draft_files=draft_files, draft_quantize=draft_quantize, stream=stream)
+  if inspect.isawaitable(response):
+    response = await response
+  if not stream:
+    assert response.status == 'success'
+  else:
+    statuses = [event.status async for event in response] if client_type is AsyncClient else [event.status for event in response]
+    assert statuses == ['writing manifest', 'success']
 
 
 def test_client_create_blob(httpserver: HTTPServer):
