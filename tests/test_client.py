@@ -771,6 +771,31 @@ async def test_async_client_generate_image(httpserver: HTTPServer):
   assert response['image'] == PNG_BASE64
 
 
+@pytest.mark.parametrize('client_type', [Client, AsyncClient])
+async def test_ps_preserves_model_runner(httpserver: HTTPServer, client_type):
+  httpserver.expect_oneshot_request('/api/ps', method='GET').respond_with_json(
+    {
+      'models': [
+        {'model': 'test-model:latest', 'runner': 'mlx'},
+        {'model': 'older-model:latest'},
+      ],
+    }
+  )
+  client = client_type(httpserver.url_for('/'))
+  try:
+    response = client.ps()
+    if inspect.isawaitable(response):
+      response = await response
+  finally:
+    close = client.close()
+    if inspect.isawaitable(close):
+      await close
+
+  running_model, older_model = response.models
+  assert running_model.runner == 'mlx'
+  assert older_model.runner is None
+
+
 def test_client_pull(httpserver: HTTPServer):
   httpserver.expect_ordered_request(
     '/api/pull',
