@@ -60,6 +60,16 @@ async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete
     await response.__anext__()
 
 
+@pytest.mark.parametrize('metadata', [{'requires': '0.20.0'}, {}], ids=['minimum-version', 'no-minimum-version'])
+def test_client_show_requires(httpserver: HTTPServer, metadata):
+  httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy'}).respond_with_json({'model_info': {}, **metadata})
+
+  with Client(httpserver.url_for('/')) as client:
+    response = client.show('dummy')
+
+  assert response.requires == metadata.get('requires')
+
+
 def test_client_show_verbose(httpserver: HTTPServer):
   tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
   httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})
