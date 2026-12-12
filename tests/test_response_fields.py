@@ -16,7 +16,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from ollama import Client
+from ollama import AsyncClient, Client
 
 TOKEN = {'token': 'x', 'logprob': -0.5}
 LOGPROBS = [{**TOKEN, 'top_logprobs': [TOKEN]}]
@@ -182,3 +182,42 @@ def test_new_response_field_is_reported(spec, case):
 )
 def test_nullable_field_samples(schema, expected):
   assert [payload for _, payload, _ in response_field_samples({}, schema, ('field',))] == expected
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('anyio_backend', ['asyncio'])
+@pytest.mark.parametrize(
+  'manifests',
+  [
+    None,
+    [
+      {'digest': 'sha256:' + 'a' * 64, 'runner': 'ggml', 'format': 'gguf', 'selected': True},
+      {'digest': 'sha256:' + 'b' * 64, 'runner': 'mlx', 'format': 'safetensors'},
+    ],
+  ],
+)
+async def test_show_manifest_summaries(manifests, anyio_backend):
+  payload = {'model_info': {}}
+  if manifests is not None:
+    payload['manifests'] = manifests
+
+  def reply(request):
+    assert request.method == 'POST'
+    assert request.url.path == '/api/show'
+    assert json.loads(request.content) == {'model': 'example'}
+    return httpx.Response(200, json=payload)
+
+  transport = httpx.MockTransport(reply)
+  with Client('http://ollama.test', transport=transport) as client:
+    sync_result = client.show('example')
+  async with AsyncClient('http://ollama.test', transport=transport) as client:
+    async_result = await client.show('example')
+
+  for result in (sync_result, async_result):
+    if manifests is None:
+      assert result.manifests is None
+    else:
+      assert result.manifests is not None
+      assert result.manifests[0].selected is True
+      assert result.manifests[1].selected is None
+    assert result.model_dump(mode='json', by_alias=True, exclude_unset=True) == payload
