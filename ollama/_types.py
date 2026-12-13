@@ -152,6 +152,9 @@ class BaseStreamableRequest(BaseRequest):
 
 
 class BaseGenerateRequest(BaseStreamableRequest):
+  runner: Optional[str] = None
+  'Runner variant to select from the local model manifest list.'
+
   options: Optional[Union[Mapping[str, Any], Options]] = None
   'Options to use for the request.'
 
@@ -456,6 +459,9 @@ EmbedInput = Union[str, Mapping[str, Any], Sequence[Union[str, Mapping[str, Any]
 
 
 class EmbedRequest(BaseRequest):
+  runner: Optional[str] = None
+  'Runner variant to select from the local model manifest list.'
+
   input: EmbedInput
   'Input to embed: text, a multimodal object with text/image/audio, or a sequence of either.'
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from httpx import MockTransport
 from httpx import Response as httpxResponse
 from pydantic import BaseModel
 from pytest_httpserver import HTTPServer, URIPattern
@@ -92,6 +93,35 @@ async def test_async_client_embed_multimodal(httpserver: HTTPServer):
 
   response = await AsyncClient(httpserver.url_for('/')).embed('dummy', input=input_)
   assert response.embeddings == [[0.25]]
+
+
+@pytest.mark.parametrize('client_type', [Client, AsyncClient])
+@pytest.mark.parametrize('runner', [None, 'llamacpp'])
+@pytest.mark.parametrize(
+  'endpoint,payload',
+  [
+    ('chat', {'message': {'role': 'assistant', 'content': 'hello'}}),
+    ('generate', {'response': 'hello'}),
+    ('embed', {'embeddings': [[0.25]]}),
+  ],
+)
+async def test_inference_runner(client_type, runner, endpoint, payload):
+  def handle(request):
+    assert request.url.path == f'/api/{endpoint}'
+    body = json.loads(request.content)
+    assert body['model'] == 'variant-list'
+    if runner is None:
+      assert 'runner' not in body
+    else:
+      assert body['runner'] == runner
+    return httpxResponse(200, json={'model': 'variant-list', **payload})
+
+  kwargs = {'runner': runner} if runner is not None else {}
+  client = client_type(transport=MockTransport(handle))
+  response = getattr(client, endpoint)('variant-list', **kwargs)
+  if inspect.isawaitable(response):
+    response = await response
+  assert response.model == 'variant-list'
 
 
 def test_client_chat(httpserver: HTTPServer):
