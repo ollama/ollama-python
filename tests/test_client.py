@@ -14,7 +14,7 @@ from pytest_httpserver import HTTPServer, URIPattern
 from werkzeug.wrappers import Request, Response
 
 from ollama._client import CONNECTION_ERROR_MESSAGE, AsyncClient, Client, _copy_tools
-from ollama._types import Image, Message
+from ollama._types import Image, Message, ResponseError
 
 PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
 PNG_BYTES = base64.b64decode(PNG_BASE64)
@@ -33,6 +33,65 @@ class PrefixPattern(URIPattern):
 
   def match(self, uri):
     return uri.startswith(self.prefix)
+
+
+@pytest.fixture(params=['chat', 'generate'])
+def incomplete_stream_endpoint(httpserver: HTTPServer, request):
+  endpoint = request.param
+  output = {'message': {'role': 'assistant', 'content': 'partial'}} if endpoint == 'chat' else {'response': 'partial'}
+  chunk = {'model': 'dummy', 'done': False, **output}
+  httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST').respond_with_data(json.dumps(chunk) + '\n', content_type='application/x-ndjson')
+  return endpoint
+
+
+def test_client_incomplete_stream(httpserver: HTTPServer, incomplete_stream_endpoint):
+  client = Client(httpserver.url_for('/'))
+  response = getattr(client, incomplete_stream_endpoint)('dummy', stream=True)
+  assert next(response).done is False
+  with pytest.raises(ResponseError, match='without a final done record'):
+    next(response)
+
+
+async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete_stream_endpoint):
+  client = AsyncClient(httpserver.url_for('/'))
+  response = await getattr(client, incomplete_stream_endpoint)('dummy', stream=True)
+  assert (await response.__anext__()).done is False
+  with pytest.raises(ResponseError, match='without a final done record'):
+    await response.__anext__()
+
+
+def test_client_show_verbose(httpserver: HTTPServer):
+  tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
+  httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})
+
+  response = Client(httpserver.url_for('/')).show('dummy', verbose=True)
+  assert response.tensors is not None
+  assert response.tensors[0].model_dump() == tensor
+
+
+async def test_async_client_show_verbose(httpserver: HTTPServer):
+  tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
+  httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})
+
+  response = await AsyncClient(httpserver.url_for('/')).show('dummy', verbose=True)
+  assert response.tensors is not None
+  assert response.tensors[0].model_dump() == tensor
+
+
+@pytest.mark.parametrize('input_', [{'text': 'describe', 'image': PNG_BASE64}, ['plain text', {'text': 'describe', 'image': PNG_BASE64}]])
+def test_client_embed_multimodal(httpserver: HTTPServer, input_):
+  httpserver.expect_ordered_request('/api/embed', method='POST', json={'model': 'dummy', 'input': input_}).respond_with_json({'model': 'dummy', 'embeddings': [[0.25]]})
+
+  response = Client(httpserver.url_for('/')).embed('dummy', input=input_)
+  assert response.embeddings == [[0.25]]
+
+
+async def test_async_client_embed_multimodal(httpserver: HTTPServer):
+  input_ = {'text': 'describe', 'image': PNG_BASE64}
+  httpserver.expect_ordered_request('/api/embed', method='POST', json={'model': 'dummy', 'input': input_}).respond_with_json({'model': 'dummy', 'embeddings': [[0.25]]})
+
+  response = await AsyncClient(httpserver.url_for('/')).embed('dummy', input=input_)
+  assert response.embeddings == [[0.25]]
 
 
 def test_client_chat(httpserver: HTTPServer):
@@ -103,11 +162,12 @@ def test_client_chat_with_logprobs(httpserver: HTTPServer):
 def test_client_chat_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['I ', "don't ", 'know.']:
+      for index, message in enumerate(['I ', "don't ", 'know.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
+              'done': index == 2,
               'message': {
                 'role': 'assistant',
                 'content': message,
@@ -189,6 +249,38 @@ def test_client_chat_images(httpserver: HTTPServer, message_format: str, file_st
   assert response['model'] == 'dummy'
   assert response['message']['role'] == 'assistant'
   assert response['message']['content'] == "I don't know."
+
+
+def test_client_chat_encodes_file_added_to_response_images(httpserver: HTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+  prompt = {'role': 'user', 'content': 'Show me an image.'}
+  reply = {'role': 'assistant', 'content': 'Here it is.', 'images': [PNG_BASE64]}
+  request = {'model': 'dummy', 'tools': [], 'stream': False}
+  image_path = tmp_path / 'upload.png'
+  image_bytes = b'new image bytes'
+  image_path.write_bytes(image_bytes)
+  edited_reply = {**reply, 'images': [PNG_BASE64, base64.b64encode(image_bytes).decode()]}
+
+  httpserver.expect_ordered_request('/api/chat', method='POST', json={**request, 'messages': [prompt]}).respond_with_json({'model': 'dummy', 'message': reply})
+  httpserver.expect_ordered_request('/api/chat', method='POST', json={**request, 'messages': [prompt, edited_reply]}).respond_with_json({'model': 'dummy', 'message': {'role': 'assistant', 'content': 'They match.'}})
+
+  checked_paths = []
+  path_exists = Path.exists
+
+  def track_path_check(path: Path) -> bool:
+    checked_paths.append(path)
+    return path_exists(path)
+
+  with Client(httpserver.url_for('/')) as client:
+    message = client.chat('dummy', messages=[prompt]).message
+    assert isinstance(message.images, list)
+    message.images.append(str(image_path))
+
+    with monkeypatch.context() as patch:
+      patch.setattr(Path, 'exists', track_path_check)
+      client.chat('dummy', messages=[prompt, message])
+
+  assert image_path in checked_paths
+  assert Path(PNG_BASE64) not in checked_paths
 
 
 def test_client_chat_format_json(httpserver: HTTPServer):
@@ -410,11 +502,12 @@ def test_client_generate_with_invalid_image(httpserver: HTTPServer):
 def test_client_generate_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['Because ', 'it ', 'is.']:
+      for index, message in enumerate(['Because ', 'it ', 'is.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
+              'done': index == 2,
               'response': message,
             }
           )
@@ -879,6 +972,9 @@ def test_client_create_with_parameters_roundtrip(httpserver: HTTPServer):
       'system': '\nUse\nmultiline\nstrings.\n',
       'parameters': {'stop': ['[INST]', '[/INST]', '<<SYS>>', '<</SYS>>'], 'pi': 3.14159},
       'messages': [{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
+      'renderer': 'gemma4',
+      'parser': 'gemma4',
+      'capabilities': ['completion', 'tools'],
       'stream': False,
     },
   ).respond_with_json({'status': 'success'})
@@ -896,6 +992,9 @@ def test_client_create_with_parameters_roundtrip(httpserver: HTTPServer):
       system='\nUse\nmultiline\nstrings.\n',
       parameters={'stop': ['[INST]', '[/INST]', '<<SYS>>', '<</SYS>>'], 'pi': 3.14159},
       messages=[{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
+      renderer='gemma4',
+      parser='gemma4',
+      capabilities=['completion', 'tools'],
       stream=False,
     )
     assert response['status'] == 'success'
@@ -982,11 +1081,12 @@ async def test_async_client_chat(httpserver: HTTPServer):
 async def test_async_client_chat_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['I ', "don't ", 'know.']:
+      for index, message in enumerate(['I ', "don't ", 'know.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
+              'done': index == 2,
               'message': {
                 'role': 'assistant',
                 'content': message,
@@ -1077,11 +1177,12 @@ async def test_async_client_generate(httpserver: HTTPServer):
 async def test_async_client_generate_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
-      for message in ['Because ', 'it ', 'is.']:
+      for index, message in enumerate(['Because ', 'it ', 'is.']):
         yield (
           json.dumps(
             {
               'model': 'dummy',
+              'done': index == 2,
               'response': message,
             }
           )
@@ -1256,6 +1357,9 @@ async def test_async_client_create_with_parameters_roundtrip(httpserver: HTTPSer
       'system': '\nUse\nmultiline\nstrings.\n',
       'parameters': {'stop': ['[INST]', '[/INST]', '<<SYS>>', '<</SYS>>'], 'pi': 3.14159},
       'messages': [{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
+      'renderer': 'gemma4',
+      'parser': 'gemma4',
+      'capabilities': ['completion', 'tools'],
       'stream': False,
     },
   ).respond_with_json({'status': 'success'})
@@ -1273,6 +1377,9 @@ async def test_async_client_create_with_parameters_roundtrip(httpserver: HTTPSer
       system='\nUse\nmultiline\nstrings.\n',
       parameters={'stop': ['[INST]', '[/INST]', '<<SYS>>', '<</SYS>>'], 'pi': 3.14159},
       messages=[{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
+      renderer='gemma4',
+      parser='gemma4',
+      capabilities=['completion', 'tools'],
       stream=False,
     )
     assert response['status'] == 'success'

@@ -50,6 +50,7 @@ from ollama._types import (
   DeleteRequest,
   EmbeddingsRequest,
   EmbeddingsResponse,
+  EmbedInput,
   EmbedRequest,
   EmbedResponse,
   GenerateRequest,
@@ -75,6 +76,7 @@ from ollama._types import (
   WebFetchResponse,
   WebSearchRequest,
   WebSearchResponse,
+  _ReturnedImage,
 )
 
 T = TypeVar('T')
@@ -192,11 +194,16 @@ class Client(BaseClient):
             e.response.read()
             raise ResponseError(e.response.text, e.response.status_code) from None
 
+          done = False
           for line in r.iter_lines():
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
+            done = done or part.get('done') is True
             yield cls(**part)
+
+          if cls in (ChatResponse, GenerateResponse) and not done:
+            raise ResponseError('Response stream ended without a final done record')
 
       return inner()
 
@@ -437,7 +444,7 @@ class Client(BaseClient):
   def embed(
     self,
     model: str = '',
-    input: Union[str, Sequence[str]] = '',
+    input: EmbedInput = '',
     truncate: Optional[bool] = None,
     options: Optional[Union[Mapping[str, Any], Options]] = None,
     keep_alive: Optional[Union[float, str]] = None,
@@ -578,6 +585,9 @@ class Client(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: Literal[False] = False,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> ProgressResponse: ...
 
   @overload
@@ -595,6 +605,9 @@ class Client(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: Literal[True] = True,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> Iterator[ProgressResponse]: ...
 
   def create(
@@ -611,6 +624,9 @@ class Client(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: bool = False,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> Union[ProgressResponse, Iterator[ProgressResponse]]:
     """
     Raises `ResponseError` if the request could not be fulfilled.
@@ -633,6 +649,9 @@ class Client(BaseClient):
         system=system,
         parameters=parameters,
         messages=messages,
+        renderer=renderer,
+        parser=parser,
+        capabilities=capabilities,
       ).model_dump(exclude_none=True),
       stream=stream,
     )
@@ -685,13 +704,14 @@ class Client(BaseClient):
       status='success' if r.status_code == 200 else 'error',
     )
 
-  def show(self, model: str) -> ShowResponse:
+  def show(self, model: str, verbose: Optional[bool] = None) -> ShowResponse:
     return self._request(
       ShowResponse,
       'POST',
       '/api/show',
       json=ShowRequest(
         model=model,
+        verbose=verbose,
       ).model_dump(exclude_none=True),
     )
 
@@ -812,11 +832,16 @@ class AsyncClient(BaseClient):
             await e.response.aread()
             raise ResponseError(e.response.text, e.response.status_code) from None
 
+          done = False
           async for line in r.aiter_lines():
             part = json.loads(line)
             if err := part.get('error'):
               raise ResponseError(err)
+            done = done or part.get('done') is True
             yield cls(**part)
+
+          if cls in (ChatResponse, GenerateResponse) and not done:
+            raise ResponseError('Response stream ended without a final done record')
 
       return inner()
 
@@ -1097,7 +1122,7 @@ class AsyncClient(BaseClient):
   async def embed(
     self,
     model: str = '',
-    input: Union[str, Sequence[str]] = '',
+    input: EmbedInput = '',
     truncate: Optional[bool] = None,
     options: Optional[Union[Mapping[str, Any], Options]] = None,
     keep_alive: Optional[Union[float, str]] = None,
@@ -1238,6 +1263,9 @@ class AsyncClient(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: Literal[False] = False,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> ProgressResponse: ...
 
   @overload
@@ -1255,6 +1283,9 @@ class AsyncClient(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: Literal[True] = True,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> AsyncIterator[ProgressResponse]: ...
 
   async def create(
@@ -1271,6 +1302,9 @@ class AsyncClient(BaseClient):
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
     stream: bool = False,
+    renderer: Optional[str] = None,
+    parser: Optional[str] = None,
+    capabilities: Optional[List[str]] = None,
   ) -> Union[ProgressResponse, AsyncIterator[ProgressResponse]]:
     """
     Raises `ResponseError` if the request could not be fulfilled.
@@ -1294,6 +1328,9 @@ class AsyncClient(BaseClient):
         system=system,
         parameters=parameters,
         messages=messages,
+        renderer=renderer,
+        parser=parser,
+        capabilities=capabilities,
       ).model_dump(exclude_none=True),
       stream=stream,
     )
@@ -1353,13 +1390,14 @@ class AsyncClient(BaseClient):
       status='success' if r.status_code == 200 else 'error',
     )
 
-  async def show(self, model: str) -> ShowResponse:
+  async def show(self, model: str, verbose: Optional[bool] = None) -> ShowResponse:
     return await self._request(
       ShowResponse,
       'POST',
       '/api/show',
       json=ShowRequest(
         model=model,
+        verbose=verbose,
       ).model_dump(exclude_none=True),
     )
 
@@ -1371,6 +1409,10 @@ class AsyncClient(BaseClient):
     )
 
 
+def _copy_image(image: Any) -> Image:
+  return image if isinstance(image, Image) else Image(value=image)
+
+
 def _copy_images(images: Optional[Union[Image, str, bytes, bytearray, Sequence[Union[Image, Any]]]]) -> Iterator[Image]:
   # str and bytes are Sequences, so a bare path or raw image was previously
   # iterated character-by-character / byte-by-byte (issue #734).
@@ -1379,14 +1421,18 @@ def _copy_images(images: Optional[Union[Image, str, bytes, bytearray, Sequence[U
   if isinstance(images, (Image, str, bytes, bytearray)):
     images = (images,)
   for image in images:
-    yield image if isinstance(image, Image) else Image(value=image)
+    yield _copy_image(image)
 
 
 def _copy_messages(messages: Optional[Sequence[Union[Mapping[str, Any], Message]]]) -> Iterator[Message]:
   for message in messages or []:
-    yield Message.model_validate(
-      {k: list(_copy_images(v)) if k == 'images' else v for k, v in dict(message).items() if v},
-    )
+    fields = {key: value for key, value in dict(message).items() if value}
+    if images := fields.get('images'):
+      # A bare str/bytes image is a single image, as in _copy_images; returned images keep their own text.
+      if isinstance(images, (str, bytes, bytearray)):
+        images = (images,)
+      fields['images'] = [str(image) if isinstance(image, _ReturnedImage) else _copy_image(image) for image in images]
+    yield Message.model_validate(fields)
 
 
 def _copy_tools(tools: Optional[Sequence[Union[Mapping[str, Any], Tool, Callable]]] = None) -> Iterator[Tool]:
