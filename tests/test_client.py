@@ -60,6 +60,50 @@ async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete
     await response.__anext__()
 
 
+@pytest.fixture(params=['chat', 'generate'])
+def remote_inference_endpoint(httpserver: HTTPServer, request, stream):
+  endpoint = request.param
+  output = {'message': {'role': 'assistant', 'content': 'Hello'}} if endpoint == 'chat' else {'response': 'Hello'}
+  response = {
+    'model': 'local-alias:cloud',
+    'remote_model': 'upstream-model:latest',
+    'remote_host': 'https://ollama.example',
+    'done': True,
+    **output,
+  }
+  handler = httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST')
+  if stream:
+    chunks = [{**response, 'done': False}, response]
+    handler.respond_with_data(''.join(json.dumps(chunk) + '\n' for chunk in chunks), content_type='application/x-ndjson')
+  else:
+    handler.respond_with_json(response)
+  return endpoint
+
+
+@pytest.mark.parametrize('stream', [False, True], ids=['json', 'ndjson'])
+def test_client_remote_inference_metadata(httpserver: HTTPServer, remote_inference_endpoint, stream):
+  with Client(httpserver.url_for('/')) as client:
+    response = getattr(client, remote_inference_endpoint)('local-alias:cloud', stream=stream)
+    parts = list(response) if stream else [response]
+  assert [part.done for part in parts] == ([False, True] if stream else [True])
+  for part in parts:
+    assert part.model == 'local-alias:cloud'
+    assert part.remote_model == 'upstream-model:latest'
+    assert part.remote_host == 'https://ollama.example'
+
+
+@pytest.mark.parametrize('stream', [False, True], ids=['json', 'ndjson'])
+async def test_async_client_remote_inference_metadata(httpserver: HTTPServer, remote_inference_endpoint, stream):
+  async with AsyncClient(httpserver.url_for('/')) as client:
+    response = await getattr(client, remote_inference_endpoint)('local-alias:cloud', stream=stream)
+    parts = [part async for part in response] if stream else [response]
+  assert [part.done for part in parts] == ([False, True] if stream else [True])
+  for part in parts:
+    assert part.model == 'local-alias:cloud'
+    assert part.remote_model == 'upstream-model:latest'
+    assert part.remote_host == 'https://ollama.example'
+
+
 def test_client_show_verbose(httpserver: HTTPServer):
   tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
   httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})

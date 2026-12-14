@@ -288,6 +288,12 @@ class GenerateResponse(BaseGenerateResponse):
   Response returned by generate requests.
   """
 
+  remote_model: Optional[str] = None
+  'Name of the upstream model, when reported by the server.'
+
+  remote_host: Optional[str] = None
+  'URL of the upstream Ollama host, when reported by the server.'
+
   prompt_eval_cached_count: Optional[int] = None
   'Number of prompt tokens read from the cache.'
 
@@ -433,6 +439,12 @@ class ChatResponse(BaseGenerateResponse):
   """
   Response returned by chat requests.
   """
+
+  remote_model: Optional[str] = None
+  'Name of the upstream model, when reported by the server.'
+
+  remote_host: Optional[str] = None
+  'URL of the upstream Ollama host, when reported by the server.'
 
   prompt_eval_cached_count: Optional[int] = None
   'Number of prompt tokens read from the cache.'
