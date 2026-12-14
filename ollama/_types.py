@@ -10,6 +10,8 @@ from pydantic import (
   ByteSize,
   ConfigDict,
   Field,
+  ValidatorFunctionWrapHandler,
+  field_validator,
   model_serializer,
 )
 from pydantic.json_schema import JsonSchemaValue
@@ -188,6 +190,10 @@ class Image(BaseModel):
         raise ValueError('Invalid image data, expected base64 string or path to image file') from Exception
 
 
+class _ReturnedImage(str):
+  """A base64 image string received in a chat response."""
+
+
 class GenerateRequest(BaseGenerateRequest):
   prompt: Optional[str] = None
   'Prompt to generate response from.'
@@ -268,6 +274,9 @@ class TokenLogprob(SubscriptableBaseModel):
   logprob: float
   'Log probability for the token.'
 
+  bytes: Optional[Sequence[int]] = None
+  'Raw bytes of the token.'
+
 
 class Logprob(TokenLogprob):
   top_logprobs: Optional[Sequence[TokenLogprob]] = None
@@ -284,6 +293,9 @@ class GenerateResponse(BaseGenerateResponse):
 
   remote_host: Optional[str] = None
   'URL of the upstream Ollama host, when reported by the server.'
+
+  prompt_eval_cached_count: Optional[int] = None
+  'Number of prompt tokens read from the cache.'
 
   response: Optional[str] = None
   'Response content. When streaming, this contains a fragment of the response.'
@@ -323,9 +335,11 @@ class Message(SubscriptableBaseModel):
   thinking: Optional[str] = None
   'Thinking content. Only present when thinking is enabled.'
 
-  images: Optional[Sequence[Image]] = None
+  images: Optional[Sequence[Union[Image, str]]] = None
   """
   Optional list of image data for multimodal models.
+
+  Response images are base64-encoded strings.
 
   Valid input types are:
 
@@ -350,6 +364,9 @@ class Message(SubscriptableBaseModel):
 
       name: str
       'Name of the function.'
+
+      description: Optional[str] = None
+      'Description of the called function.'
 
       arguments: Mapping[str, Any]
       'Arguments of the function.'
@@ -429,11 +446,22 @@ class ChatResponse(BaseGenerateResponse):
   remote_host: Optional[str] = None
   'URL of the upstream Ollama host, when reported by the server.'
 
+  prompt_eval_cached_count: Optional[int] = None
+  'Number of prompt tokens read from the cache.'
+
   message: Message
   'Response message.'
 
   logprobs: Optional[Sequence[Logprob]] = None
   'Log probabilities for generated tokens if requested.'
+
+  @field_validator('message', mode='wrap')
+  @classmethod
+  def _remember_response_images(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> Message:
+    message = handler(value)
+    if isinstance(value, Mapping) and isinstance(images := message.images, list) and images:
+      message.images = [_ReturnedImage(image) if isinstance(image, str) else image for image in images]
+    return message
 
 
 EmbedInput = Union[str, Mapping[str, Any], Sequence[Union[str, Mapping[str, Any]]]]
@@ -539,6 +567,8 @@ class ListResponse(SubscriptableBaseModel):
   class Model(SubscriptableBaseModel):
     name: Optional[str] = None
     model: Optional[str] = None
+    remote_model: Optional[str] = None
+    remote_host: Optional[str] = None
     modified_at: Optional[datetime] = None
     digest: Optional[str] = None
     size: Optional[ByteSize] = None
@@ -589,6 +619,15 @@ class ShowResponse(SubscriptableBaseModel):
     name: str
     type: str
     shape: List[int]
+
+  class Thinking(SubscriptableBaseModel):
+    values: Sequence[Union[bool, str]]
+    default: Union[bool, str]
+
+  thinking: Optional[Thinking] = None
+  parser: Optional[str] = None
+  renderer: Optional[str] = None
+  template_source: Optional[str] = None
 
   modified_at: Optional[datetime] = None
 

@@ -30,6 +30,7 @@ default-args = ['ollama', 'tests']
 extra-dependencies = [
     'pytest-anyio',
     'pytest-httpserver',
+    'pyyaml',
 ]
 
 [[tool.hatch.envs.hatch-test.matrix]]
