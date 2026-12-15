@@ -648,6 +648,7 @@ class ProcessResponse(SubscriptableBaseModel):
     size_vram: Optional[ByteSize] = None
     details: Optional[ModelDetails] = None
     context_length: Optional[int] = None
+    runner: Optional[str] = None
 
   models: Sequence[Model]
 

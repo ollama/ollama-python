@@ -78,6 +78,24 @@ async def test_async_client_show_verbose(httpserver: HTTPServer):
   assert response.tensors[0].model_dump() == tensor
 
 
+def test_client_ps_runner(httpserver: HTTPServer):
+  payload = {'models': [{'model': 'test-model:latest', 'runner': 'mlx'}, {'model': 'legacy-model:latest'}]}
+  httpserver.expect_ordered_request('/api/ps', method='GET').respond_with_json(payload)
+
+  response = Client(httpserver.url_for('/')).ps()
+  assert response.models[0].runner == 'mlx'
+  assert response.models[1].runner is None
+
+
+async def test_async_client_ps_runner(httpserver: HTTPServer):
+  payload = {'models': [{'model': 'test-model:latest', 'runner': 'mlx'}, {'model': 'legacy-model:latest'}]}
+  httpserver.expect_ordered_request('/api/ps', method='GET').respond_with_json(payload)
+
+  response = await AsyncClient(httpserver.url_for('/')).ps()
+  assert response.models[0].runner == 'mlx'
+  assert response.models[1].runner is None
+
+
 @pytest.mark.parametrize('input_', [{'text': 'describe', 'image': PNG_BASE64}, ['plain text', {'text': 'describe', 'image': PNG_BASE64}]])
 def test_client_embed_multimodal(httpserver: HTTPServer, input_):
   httpserver.expect_ordered_request('/api/embed', method='POST', json={'model': 'dummy', 'input': input_}).respond_with_json({'model': 'dummy', 'embeddings': [[0.25]]})
