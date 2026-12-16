@@ -142,12 +142,16 @@ def response_gaps(spec, case):
         gaps[name].add(Difference('unsupported_schema', 'add a response sample for this schema'))
         unchecked.add(name)
         continue
-      http_response = httpx.Response(200, content=f'{json.dumps(payload)}\n', headers={'content-type': media})
+      content = f'{json.dumps(payload)}\n'
+      if stream and payload.get('done') is not True:
+        content += f'{json.dumps(SEEDS[method])}\n'
+      http_response = httpx.Response(200, content=content, headers={'content-type': media})
       try:
         result = call(*args, **kwargs)
         if stream:
-          (result,) = result
-          assert result.done is True
+          chunks = list(result)
+          assert chunks[-1].done is True
+          result = chunks[0]
       except ValidationError as exc:
         unchecked.add(name)
         for error in exc.errors(include_url=False, include_context=False, include_input=False):
@@ -200,6 +204,15 @@ def test_new_response_field_is_reported(spec, case):
   changed = deepcopy(spec)
   response_schema(changed, case)['properties']['example_new_metric'] = {'type': 'integer'}
   assert unexpected_fields(changed, case)['example_new_metric'] == {Difference('missing')}
+
+
+@pytest.mark.parametrize('case', ['chat stream', 'generate stream'])
+def test_streaming_done_enum_does_not_hide_other_gaps(spec, case):
+  changed = deepcopy(spec)
+  properties = response_schema(changed, case)['properties']
+  properties['done']['enum'] = [True, False]
+  properties['example_new_metric'] = {'type': 'integer'}
+  assert unexpected_fields(changed, case) == {'example_new_metric': {Difference('missing')}}
 
 
 @pytest.mark.parametrize(
