@@ -382,14 +382,16 @@ class Tool(SubscriptableBaseModel):
     description: Optional[str] = None
 
     class Parameters(SubscriptableBaseModel):
-      model_config = ConfigDict(populate_by_name=True)
+      # Keep JSON Schema keywords that are not declared below (e.g. oneOf).
+      model_config = ConfigDict(populate_by_name=True, extra='allow')
       type: Optional[Literal['object']] = 'object'
       defs: Optional[Any] = Field(None, alias='$defs')
       items: Optional[Any] = None
       required: Optional[Sequence[str]] = None
 
       class Property(SubscriptableBaseModel):
-        model_config = ConfigDict(arbitrary_types_allowed=True)
+        # Keep JSON Schema keywords that are not declared below (e.g. minLength, pattern).
+        model_config = ConfigDict(arbitrary_types_allowed=True, extra='allow')
 
         type: Optional[Union[str, Sequence[str]]] = None
         items: Optional[Any] = None

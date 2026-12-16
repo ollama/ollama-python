@@ -78,11 +78,15 @@ def convert_function_to_tool(func: Callable) -> Tool:
       'type': ', '.join(types),
     }
 
+  # The generated schema's title and description are metadata; the description becomes the function description.
+  description = schema.pop('description', '')
+  schema.pop('title', None)
+
   tool = Tool(
     type='function',
     function=Tool.Function(
       name=func.__name__,
-      description=schema.get('description', ''),
+      description=description,
       parameters=Tool.Function.Parameters(**schema),
     ),
   )

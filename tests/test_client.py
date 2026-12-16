@@ -1634,3 +1634,29 @@ def test_client_chat_with_think_level(httpserver: HTTPServer):
   assert response['model'] == 'qwen3.8:27b'
   assert response['message']['content'] == 'Hi there.'
   assert response['message']['thinking'] == 'Thinking deeply...'
+
+
+def test_chat_preserves_tool_schema_constraints(httpserver: HTTPServer):
+  # https://github.com/ollama/ollama-python/issues/873
+  parameters = {
+    'type': 'object',
+    'properties': {
+      'query': {'type': 'string', 'minLength': 1},
+      'language': {'type': 'string', 'pattern': '^[a-z]{2}$'},
+    },
+    'oneOf': [{'required': ['query']}, {'required': ['language']}],
+  }
+  sent = []
+
+  def handler(request):
+    sent.append(json.loads(request.get_data()))
+    return Response(json.dumps({'model': 'mock', 'message': {'role': 'assistant', 'content': 'ok'}, 'done': True}), content_type='application/json')
+
+  httpserver.expect_request('/api/chat').respond_with_handler(handler)
+  Client(httpserver.url_for('/')).chat(
+    model='mock',
+    messages=[{'role': 'user', 'content': 'test'}],
+    tools=[{'type': 'function', 'function': {'name': 'lookup', 'parameters': parameters}}],
+  )
+
+  assert sent[0]['tools'][0]['function']['parameters'] == parameters
