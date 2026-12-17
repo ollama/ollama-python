@@ -43,7 +43,7 @@ KNOWN_GAPS = {
 
 
 def resolve(spec, schema):
-  while '$ref' in schema:
+  while isinstance(schema, dict) and '$ref' in schema:
     schema = spec['components']['schemas'][schema['$ref'].removeprefix('#/components/schemas/')]
   return schema
 
@@ -76,6 +76,11 @@ UNSUPPORTED = object()
 def response_field_samples(spec, schema, path=(), seed=None):
   """Yield a field path, a reply containing it, and the value the SDK should expose (UNSUPPORTED if there is no sample)."""
   schema = resolve(spec, schema)
+  if schema is False:
+    return
+  if schema is True:
+    yield path, seed, seed
+    return
   if {'allOf', 'prefixItems', 'patternProperties'} & schema.keys() or isinstance(schema.get('additionalProperties'), dict):
     yield path, None, UNSUPPORTED
     return

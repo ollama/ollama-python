@@ -39,6 +39,24 @@ def test_unknown_schema_does_not_hide_other_gaps(latest, schema):
   assert '`one_count` — `missing`' in report
 
 
+@pytest.mark.parametrize(
+  'schema',
+  [
+    {'anyOf': [False, {'type': 'string'}]},
+    True,
+    {'anyOf': [{'$ref': '#/components/schemas/Disabled'}, {'type': 'string'}]},
+  ],
+)
+def test_boolean_schema_does_not_hide_other_gaps(latest, schema):
+  latest['components'] = {'schemas': {'Disabled': False}}
+  props = response_schema(latest, 'generate')['properties']
+  props['metadata'] = schema
+  props['one_count'] = {'type': 'integer'}
+  report = response_update.drift_report(latest)
+  assert '`metadata` — `missing`' in report
+  assert '`one_count` — `missing`' in report
+
+
 def test_nested_validation_errors_do_not_hide_other_gaps(latest, monkeypatch):
   monkeypatch.setitem(KNOWN_GAPS, 'generate', {'logprobs[].bytes[]': 'missing'})
   props = response_schema(latest, 'generate')['properties']
