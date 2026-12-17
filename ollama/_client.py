@@ -197,8 +197,8 @@ class Client(BaseClient):
           done = False
           for line in r.iter_lines():
             part = json.loads(line)
-            if err := part.get('error'):
-              raise ResponseError(err)
+            if part.get('error') is not None:
+              raise ResponseError(line)
             done = done or part.get('done') is True
             yield cls(**part)
 
@@ -835,8 +835,8 @@ class AsyncClient(BaseClient):
           done = False
           async for line in r.aiter_lines():
             part = json.loads(line)
-            if err := part.get('error'):
-              raise ResponseError(err)
+            if part.get('error') is not None:
+              raise ResponseError(line)
             done = done or part.get('done') is True
             yield cls(**part)
 
