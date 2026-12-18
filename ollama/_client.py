@@ -187,8 +187,8 @@ class Client(BaseClient):
     if stream:
 
       def inner():
-         try:
-           with self._client.stream(*args, **kwargs) as r:
+        try:
+          with self._client.stream(*args, **kwargs) as r:
             try:
               r.raise_for_status()
             except httpx.HTTPStatusError as e:
