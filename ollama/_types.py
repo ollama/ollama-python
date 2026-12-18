@@ -616,6 +616,8 @@ class ShowResponse(SubscriptableBaseModel):
   parser: Optional[str] = None
   renderer: Optional[str] = None
   template_source: Optional[str] = None
+  remote_model: Optional[str] = None
+  remote_host: Optional[str] = None
 
   modified_at: Optional[datetime] = None
 
