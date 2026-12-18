@@ -13,6 +13,9 @@ dependencies = [
 dynamic = [ 'version' ]
 license = "MIT"
 
+[project.optional-dependencies]
+mcp = [ 'mcp>=2.3.0' ]
+
 [project.urls]
 homepage = 'https://ollama.com'
 repository = 'https://github.com/ollama/ollama-python'
