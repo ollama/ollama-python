@@ -617,6 +617,9 @@ class ShowResponse(SubscriptableBaseModel):
   renderer: Optional[str] = None
   template_source: Optional[str] = None
 
+  requires: Optional[str] = None
+  'Minimum Ollama version required by the model.'
+
   modified_at: Optional[datetime] = None
 
   template: Optional[str] = None
