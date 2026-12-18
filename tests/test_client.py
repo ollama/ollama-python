@@ -60,6 +60,15 @@ async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete
     await response.__anext__()
 
 
+def test_client_show_model_prompt(httpserver: HTTPServer):
+  messages = [{'role': 'user', 'content': 'Good morning'}, {'role': 'assistant', 'content': 'Bonjour !'}]
+  httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'demo'}).respond_with_json({'model_info': {}, 'system': 'Reply in French.', 'messages': messages})
+
+  response = Client(httpserver.url_for('/')).show('demo')
+  assert response.system == 'Reply in French.'
+  assert response.messages == [Message(**message) for message in messages]
+
+
 def test_client_show_verbose(httpserver: HTTPServer):
   tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
   httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})

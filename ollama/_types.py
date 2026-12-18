@@ -621,6 +621,12 @@ class ShowResponse(SubscriptableBaseModel):
 
   template: Optional[str] = None
 
+  system: Optional[str] = None
+  'Default system prompt configured for the model.'
+
+  messages: Optional[Sequence[Message]] = None
+  'Example messages configured for the model.'
+
   modelfile: Optional[str] = None
 
   license: Optional[str] = None
