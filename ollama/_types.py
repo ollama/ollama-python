@@ -531,6 +531,10 @@ class CreateRequest(BaseStreamableRequest):
   quantize: Optional[str] = None
   from_: Optional[str] = None
   files: Optional[Dict[str, str]] = None
+  draft_files: Optional[Dict[str, str]] = None
+  'Draft model file names mapped to their uploaded blob digests.'
+  draft_quantize: Optional[str] = None
+  'Quantization level for Safetensors draft weights.'
   adapters: Optional[Dict[str, str]] = None
   template: Optional[str] = None
   license: Optional[Union[str, List[str]]] = None
