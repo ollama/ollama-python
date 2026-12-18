@@ -816,6 +816,27 @@ def test_client_pull_stream(httpserver: HTTPServer):
     assert part['status'] == next(it)
 
 
+@pytest.mark.parametrize('message', ['', '503', '{"error":"denied","context":"manifest"}', 'pull failed'])
+@pytest.mark.parametrize('use_async', [False, True])
+async def test_pull_stream_preserves_error(httpserver: HTTPServer, message: str, use_async: bool):
+  progress = json.dumps({'status': 'pulling manifest', 'error': None})
+  error = json.dumps({'error': message})
+  httpserver.expect_ordered_request('/api/pull', method='POST').respond_with_data(f'{progress}\n{error}\n', content_type='application/x-ndjson')
+
+  if use_async:
+    stream = await AsyncClient(httpserver.url_for('/')).pull('dummy', stream=True)
+    assert (await stream.__anext__()).status == 'pulling manifest'
+    with pytest.raises(ResponseError) as exc:
+      await stream.__anext__()
+  else:
+    stream = Client(httpserver.url_for('/')).pull('dummy', stream=True)
+    assert next(stream).status == 'pulling manifest'
+    with pytest.raises(ResponseError) as exc:
+      next(stream)
+
+  assert exc.value.error == message
+
+
 def test_client_push(httpserver: HTTPServer):
   httpserver.expect_ordered_request(
     '/api/push',
