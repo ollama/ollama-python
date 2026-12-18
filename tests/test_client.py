@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from httpx import MockTransport
 from httpx import Response as httpxResponse
 from pydantic import BaseModel
 from pytest_httpserver import HTTPServer, URIPattern
@@ -866,6 +867,29 @@ def userhomedir():
     os.environ['HOME'] = temp
     yield Path(temp)
     os.environ['HOME'] = home
+
+
+@pytest.mark.parametrize('client_type', [Client, AsyncClient])
+@pytest.mark.parametrize('stream', [False, True])
+async def test_create_combines_local_models(client_type, stream):
+  models = ['example:gguf', 'example:mlx']
+
+  def handle(request):
+    assert request.method == 'POST'
+    assert request.url.path == '/api/create'
+    assert json.loads(request.content) == {'model': 'example', 'list': models, 'stream': stream}
+    if stream:
+      return httpxResponse(200, text='{"status":"writing manifest list"}\n{"status":"success"}\n', headers={'content-type': 'application/x-ndjson'})
+    return httpxResponse(200, json={'status': 'success'})
+
+  response = client_type(transport=MockTransport(handle)).create('example', combine=models, stream=stream)
+  if inspect.isawaitable(response):
+    response = await response
+  if not stream:
+    assert response.status == 'success'
+  else:
+    statuses = [event.status async for event in response] if client_type is AsyncClient else [event.status for event in response]
+    assert statuses == ['writing manifest list', 'success']
 
 
 def test_client_create_with_blob(httpserver: HTTPServer):

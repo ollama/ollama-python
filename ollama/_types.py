@@ -523,6 +523,8 @@ class CreateRequest(BaseStreamableRequest):
     output = nxt(self)
     if 'from_' in output:
       output['from'] = output.pop('from_')
+    if 'combine' in output:
+      output['list'] = output.pop('combine')
     return output
 
   """
@@ -530,6 +532,8 @@ class CreateRequest(BaseStreamableRequest):
   """
   quantize: Optional[str] = None
   from_: Optional[str] = None
+  combine: Optional[Sequence[str]] = None
+  'Local model tags to combine into a manifest list.'
   files: Optional[Dict[str, str]] = None
   adapters: Optional[Dict[str, str]] = None
   template: Optional[str] = None
