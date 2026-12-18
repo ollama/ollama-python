@@ -1458,6 +1458,26 @@ async def test_async_client_connection_error():
   assert str(exc_info.value) == 'Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download'
 
 
+def test_client_stream_connection_error():
+  client = Client('http://localhost:1234')
+
+  with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
+    next(client.chat('model', messages=[{'role': 'user', 'content': 'prompt'}], stream=True))
+  with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
+    next(client.generate('model', 'prompt', stream=True))
+
+
+async def test_async_client_stream_connection_error():
+  client = AsyncClient('http://localhost:1234')
+
+  with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
+    async for _ in await client.chat('model', messages=[{'role': 'user', 'content': 'prompt'}], stream=True):
+      pass
+  with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
+    async for _ in await client.generate('model', 'prompt', stream=True):
+      pass
+
+
 def test_arbitrary_roles_accepted_in_message():
   _ = Message(role='somerandomrole', content="I'm ok with you adding any role message now!")
 
