@@ -60,6 +60,29 @@ async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete
     await response.__anext__()
 
 
+@pytest.mark.parametrize('client_type', [Client, AsyncClient])
+async def test_list_model_dimensions(httpserver: HTTPServer, client_type):
+  details = {'format': 'gguf', 'context_length': 4096, 'embedding_length': 384}
+  models = [{'name': 'local', 'details': details}, {'name': 'legacy', 'details': {'format': 'gguf'}}]
+  httpserver.expect_ordered_request('/api/tags', method='GET').respond_with_json({'models': models})
+
+  client = client_type(httpserver.url_for('/'))
+  if isinstance(client, AsyncClient):
+    async with client:
+      response = await client.list()
+  else:
+    with client:
+      response = client.list()
+
+  local, legacy = response.models
+  assert local.details is not None
+  assert legacy.details is not None
+  assert local.details.context_length == 4096
+  assert local.details.embedding_length == 384
+  assert legacy.details.context_length is None
+  assert legacy.details.embedding_length is None
+
+
 def test_client_show_verbose(httpserver: HTTPServer):
   tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
   httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})
