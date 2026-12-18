@@ -216,6 +216,7 @@ class Client(BaseClient):
     prompt: str = '',
     suffix: str = '',
     *,
+    runner: Optional[str] = None,
     system: str = '',
     template: str = '',
     context: Optional[Sequence[int]] = None,
@@ -240,6 +241,7 @@ class Client(BaseClient):
     prompt: str = '',
     suffix: str = '',
     *,
+    runner: Optional[str] = None,
     system: str = '',
     template: str = '',
     context: Optional[Sequence[int]] = None,
@@ -263,6 +265,7 @@ class Client(BaseClient):
     prompt: Optional[str] = None,
     suffix: Optional[str] = None,
     *,
+    runner: Optional[str] = None,
     system: Optional[str] = None,
     template: Optional[str] = None,
     context: Optional[Sequence[int]] = None,
@@ -282,6 +285,8 @@ class Client(BaseClient):
     """
     Create a response using the requested model.
 
+    `runner` selects a runner variant from the local model manifest list.
+
     Raises `RequestError` if a model is not provided.
 
     Raises `ResponseError` if the request could not be fulfilled.
@@ -295,6 +300,7 @@ class Client(BaseClient):
       '/api/generate',
       json=GenerateRequest(
         model=model,
+        runner=runner,
         prompt=prompt,
         suffix=suffix,
         system=system,
@@ -322,6 +328,7 @@ class Client(BaseClient):
     model: str = '',
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    runner: Optional[str] = None,
     tools: Optional[Sequence[Union[Mapping[str, Any], Tool, Callable]]] = None,
     stream: Literal[False] = False,
     think: Optional[Union[bool, str]] = None,
@@ -338,6 +345,7 @@ class Client(BaseClient):
     model: str = '',
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    runner: Optional[str] = None,
     tools: Optional[Sequence[Union[Mapping[str, Any], Tool, Callable]]] = None,
     stream: Literal[True] = True,
     think: Optional[Union[bool, str]] = None,
@@ -353,6 +361,7 @@ class Client(BaseClient):
     model: str = '',
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    runner: Optional[str] = None,
     tools: Optional[Sequence[Union[Mapping[str, Any], Tool, Callable]]] = None,
     stream: bool = False,
     think: Optional[Union[bool, str]] = None,
@@ -364,6 +373,8 @@ class Client(BaseClient):
   ) -> Union[ChatResponse, Iterator[ChatResponse]]:
     """
     Create a chat response using the requested model.
+
+    `runner` selects a runner variant from the local model manifest list.
 
     Args:
       tools:
@@ -401,6 +412,7 @@ class Client(BaseClient):
       '/api/chat',
       json=ChatRequest(
         model=model,
+        runner=runner,
         messages=list(_copy_messages(messages)),
         tools=list(_copy_tools(tools)),
         stream=stream,
@@ -449,13 +461,17 @@ class Client(BaseClient):
     options: Optional[Union[Mapping[str, Any], Options]] = None,
     keep_alive: Optional[Union[float, str]] = None,
     dimensions: Optional[int] = None,
+    *,
+    runner: Optional[str] = None,
   ) -> EmbedResponse:
+    """Embed the input, optionally selecting a runner from the local model manifest list."""
     return self._request(
       EmbedResponse,
       'POST',
       '/api/embed',
       json=EmbedRequest(
         model=model,
+        runner=runner,
         input=input,
         truncate=truncate,
         options=options,
@@ -894,6 +910,7 @@ class AsyncClient(BaseClient):
     prompt: str = '',
     suffix: str = '',
     *,
+    runner: Optional[str] = None,
     system: str = '',
     template: str = '',
     context: Optional[Sequence[int]] = None,
@@ -918,6 +935,7 @@ class AsyncClient(BaseClient):
     prompt: str = '',
     suffix: str = '',
     *,
+    runner: Optional[str] = None,
     system: str = '',
     template: str = '',
     context: Optional[Sequence[int]] = None,
@@ -941,6 +959,7 @@ class AsyncClient(BaseClient):
     prompt: Optional[str] = None,
     suffix: Optional[str] = None,
     *,
+    runner: Optional[str] = None,
     system: Optional[str] = None,
     template: Optional[str] = None,
     context: Optional[Sequence[int]] = None,
@@ -960,6 +979,8 @@ class AsyncClient(BaseClient):
     """
     Create a response using the requested model.
 
+    `runner` selects a runner variant from the local model manifest list.
+
     Raises `RequestError` if a model is not provided.
 
     Raises `ResponseError` if the request could not be fulfilled.
@@ -972,6 +993,7 @@ class AsyncClient(BaseClient):
       '/api/generate',
       json=GenerateRequest(
         model=model,
+        runner=runner,
         prompt=prompt,
         suffix=suffix,
         system=system,
@@ -999,6 +1021,7 @@ class AsyncClient(BaseClient):
     model: str = '',
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    runner: Optional[str] = None,
     tools: Optional[Sequence[Union[Mapping[str, Any], Tool, Callable]]] = None,
     stream: Literal[False] = False,
     think: Optional[Union[bool, str]] = None,
@@ -1015,6 +1038,7 @@ class AsyncClient(BaseClient):
     model: str = '',
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    runner: Optional[str] = None,
     tools: Optional[Sequence[Union[Mapping[str, Any], Tool, Callable]]] = None,
     stream: Literal[True] = True,
     think: Optional[Union[bool, str]] = None,
@@ -1030,6 +1054,7 @@ class AsyncClient(BaseClient):
     model: str = '',
     messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None,
     *,
+    runner: Optional[str] = None,
     tools: Optional[Sequence[Union[Mapping[str, Any], Tool, Callable]]] = None,
     stream: bool = False,
     think: Optional[Union[bool, str]] = None,
@@ -1041,6 +1066,8 @@ class AsyncClient(BaseClient):
   ) -> Union[ChatResponse, AsyncIterator[ChatResponse]]:
     """
     Create a chat response using the requested model.
+
+    `runner` selects a runner variant from the local model manifest list.
 
     Args:
       tools:
@@ -1079,6 +1106,7 @@ class AsyncClient(BaseClient):
       '/api/chat',
       json=ChatRequest(
         model=model,
+        runner=runner,
         messages=list(_copy_messages(messages)),
         tools=list(_copy_tools(tools)),
         stream=stream,
@@ -1127,13 +1155,17 @@ class AsyncClient(BaseClient):
     options: Optional[Union[Mapping[str, Any], Options]] = None,
     keep_alive: Optional[Union[float, str]] = None,
     dimensions: Optional[int] = None,
+    *,
+    runner: Optional[str] = None,
   ) -> EmbedResponse:
+    """Embed the input, optionally selecting a runner from the local model manifest list."""
     return await self._request(
       EmbedResponse,
       'POST',
       '/api/embed',
       json=EmbedRequest(
         model=model,
+        runner=runner,
         input=input,
         truncate=truncate,
         options=options,
