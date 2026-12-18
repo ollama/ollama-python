@@ -1413,8 +1413,14 @@ def _copy_image(image: Any) -> Image:
   return image if isinstance(image, Image) else Image(value=image)
 
 
-def _copy_images(images: Optional[Sequence[Union[Image, Any]]]) -> Iterator[Image]:
-  for image in images or []:
+def _copy_images(images: Optional[Union[Image, str, bytes, bytearray, Sequence[Union[Image, Any]]]]) -> Iterator[Image]:
+  # str and bytes are Sequences, so a bare path or raw image was previously
+  # iterated character-by-character / byte-by-byte (issue #734).
+  if images is None:
+    return
+  if isinstance(images, (Image, str, bytes, bytearray)):
+    images = (images,)
+  for image in images:
     yield _copy_image(image)
 
 
@@ -1422,6 +1428,9 @@ def _copy_messages(messages: Optional[Sequence[Union[Mapping[str, Any], Message]
   for message in messages or []:
     fields = {key: value for key, value in dict(message).items() if value}
     if images := fields.get('images'):
+      # A bare str/bytes image is a single image, as in _copy_images; returned images keep their own text.
+      if isinstance(images, (str, bytes, bytearray)):
+        images = (images,)
       fields['images'] = [str(image) if isinstance(image, _ReturnedImage) else _copy_image(image) for image in images]
     yield Message.model_validate(fields)
 
