@@ -648,6 +648,8 @@ class ProcessResponse(SubscriptableBaseModel):
     size_vram: Optional[ByteSize] = None
     details: Optional[ModelDetails] = None
     context_length: Optional[int] = None
+    runner: Optional[str] = None
+    'Runner serving the loaded model, when reported by Ollama.'
 
   models: Sequence[Model]
 
