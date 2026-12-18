@@ -1,3 +1,4 @@
+import json
 import tempfile
 from base64 import b64encode
 from pathlib import Path
@@ -130,3 +131,30 @@ def test_think_boolean_serialization():
   assert ChatRequest(model='test-model', think=True).model_dump(exclude_none=True)['think'] is True
   assert ChatRequest(model='test-model', think=False).model_dump(exclude_none=True)['think'] is False
   assert 'think' not in ChatRequest(model='test-model', think=None).model_dump(exclude_none=True)
+
+
+def test_tool_property_union_schema_is_preserved():
+  # JSON Schema describes a union parameter with `anyOf` (pydantic emits this for
+  # `list[str] | None`), so the client must not reduce it to a single `type`.
+  union = [{'type': 'array', 'items': {'type': 'string'}}, {'type': 'null'}]
+  schema = {
+    'type': 'function',
+    'function': {
+      'name': 'run_ttest',
+      'parameters': {
+        'type': 'object',
+        'properties': {
+          'drop_cols': {'anyOf': union, 'description': 'columns to drop'},
+          'flag': {'oneOf': union},
+          'combo': {'allOf': union},
+        },
+      },
+    },
+  }
+
+  request = ChatRequest(model='m', messages=[{'role': 'user', 'content': 'x'}], tools=[schema])
+  properties = json.loads(request.model_dump_json(exclude_none=True))['tools'][0]['function']['parameters']['properties']
+
+  assert properties['drop_cols'] == {'anyOf': union, 'description': 'columns to drop'}
+  assert properties['flag'] == {'oneOf': union}
+  assert properties['combo'] == {'allOf': union}
