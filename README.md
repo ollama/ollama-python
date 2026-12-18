@@ -179,6 +179,24 @@ async def chat():
 asyncio.run(chat())
 ```
 
+## MCP tools
+
+Install the optional MCP client with `pip install 'ollama[mcp]'`. It connects to a trusted [Model Context Protocol](https://modelcontextprotocol.io/) server over Streamable HTTP.
+
+```python
+from ollama.mcp import MCPClient
+
+async with MCPClient(url, token=token) as mcp:
+  tools = await mcp.list_tools()
+  response = await client.chat(model=model, messages=messages, tools=tools)
+```
+
+`list_tools()` returns Ollama tool definitions. You can mix them with local functions in `tools`. The application decides which calls to allow and where to run them. `await mcp.call_tool(name, arguments)` returns a `Message` you can append to the conversation. See the [complete example](examples/README.md#mcp-client).
+
+The token is optional. Use HTTPS for remote servers; HTTP is allowed on loopback only. To check access before opening a session, call `await mcp.check_token()` on the client **before** entering `async with`. This checks initialization, not permission to run individual tools.
+
+Only schema fields supported by `ollama.Tool` reach the model. Validate arguments before executing a call. Tool execution errors become tool messages, while connection and protocol errors raise exceptions.
+
 ## API
 
 The Ollama Python library's API is designed around the [Ollama REST API](https://github.com/ollama/ollama/blob/main/docs/api.md)

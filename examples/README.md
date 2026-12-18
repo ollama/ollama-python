@@ -32,6 +32,36 @@ See [ollama/docs/api.md](https://github.com/ollama/ollama/blob/main/docs/api.md)
 - [async-tools.py](async-tools.py)
 - [multi-tool.py](multi-tool.py) - Using multiple tools, with thinking enabled
 
+#### MCP client
+
+[mcp-client.py](mcp-client.py) asks a model to look up an order, checks the requested tool and arguments, then sends the result back to the model. Run it from the repository root with Ollama running.
+
+Save this local test server as `orders.py`:
+
+```python
+from mcp.server import MCPServer
+
+server = MCPServer('orders')
+
+
+@server.tool()
+def get_order_status(order_id: int) -> str:
+  """Look up the current status of an order by its integer ID."""
+  return 'Ready for pickup at locker B17' if order_id == 123 else 'Unknown order'
+
+
+server.run(transport='streamable-http', host='127.0.0.1', port=8000)
+```
+
+Start the server with `uv run --extra mcp orders.py`. In another terminal, run:
+
+```sh
+ollama pull qwen3:0.6b
+uv run --extra mcp examples/mcp-client.py
+```
+
+To use a different server with the same tool, set `MCP_URL` and, if required, `MCP_TOKEN`. Set `OLLAMA_MODEL` to try another model that supports tools and the `think` option.
+
 #### gpt-oss
 
 - [gpt-oss-tools.py](gpt-oss-tools.py)
