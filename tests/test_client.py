@@ -1634,3 +1634,30 @@ def test_client_chat_with_think_level(httpserver: HTTPServer):
   assert response['model'] == 'qwen3.8:27b'
   assert response['message']['content'] == 'Hi there.'
   assert response['message']['thinking'] == 'Thinking deeply...'
+
+
+def test_client_chat_sends_union_and_nested_tool_parameters(httpserver: HTTPServer):
+  # The wire payload is what the server sees: a union parameter and a nested object
+  # parameter must survive the trip, not just the model dump.
+  tool = {
+    'type': 'function',
+    'function': {
+      'name': 'plan_route',
+      'parameters': {
+        'type': 'object',
+        'properties': {
+          'drop_cols': {'anyOf': [{'type': 'array', 'items': {'type': 'string'}}, {'type': 'null'}]},
+          'origin': {'type': 'object', 'properties': {'lat': {'type': 'number'}}, 'required': ['lat']},
+        },
+      },
+    },
+  }
+  prompt = {'role': 'user', 'content': 'hi'}
+  expected = {'model': 'dummy', 'tools': [tool], 'stream': False, 'messages': [prompt]}
+
+  httpserver.expect_ordered_request('/api/chat', method='POST', json=expected).respond_with_json({'model': 'dummy', 'message': {'role': 'assistant', 'content': 'ok'}})
+
+  with Client(httpserver.url_for('/')) as client:
+    assert client.chat('dummy', messages=[prompt], tools=[tool]).message.content == 'ok'
+
+  httpserver.check_assertions()
