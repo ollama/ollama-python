@@ -348,7 +348,7 @@ class Browser:
 
     normalized: Dict[str, Any] = {'results': {}}
     rows: List[Dict[str, str]] = []
-    for item in resp.results:
+    for item in resp.results or []:
       content = item.content or ''
       rows.append(
         {

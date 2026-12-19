@@ -668,7 +668,8 @@ class WebFetchRequest(SubscriptableBaseModel):
 
 
 class WebSearchResponse(SubscriptableBaseModel):
-  results: Sequence[WebSearchResult]
+  results: Optional[Sequence[WebSearchResult]]
+  'Matching search results, or None when there are no matches.'
 
 
 class WebFetchResponse(SubscriptableBaseModel):

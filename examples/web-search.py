@@ -19,7 +19,7 @@ def format_tool_results(
   output = []
   if isinstance(results, WebSearchResponse):
     output.append(f'Search results for "{user_search}":')
-    for result in results.results:
+    for result in results.results or []:
       output.append(f'{result.title}' if result.title else f'{result.content}')
       output.append(f'   URL: {result.url}')
       output.append(f'   Content: {result.content}')
