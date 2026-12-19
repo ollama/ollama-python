@@ -683,20 +683,20 @@ SystemOneContent = Union[str, Dict[str, Any], List[Any]]
 
 class SystemOneChoiceQuestion(SubscriptableBaseModel):
   type: Literal['choice'] = 'choice'
-  instructions: SystemOneContent
+  instructions: Optional[SystemOneContent] = None
   criteria: Dict[str, Optional[str]]
   'Ordered choices; a null description uses the choice key.'
 
 
 class SystemOneNoulQuestion(SubscriptableBaseModel):
   type: Literal['noul'] = 'noul'
-  instructions: SystemOneContent
+  instructions: Optional[SystemOneContent] = None
   criteria: Optional[Dict[Literal['false', 'true'], str]] = None
 
 
 class SystemOneScoreQuestion(SubscriptableBaseModel):
   type: Literal['score'] = 'score'
-  instructions: SystemOneContent
+  instructions: Optional[SystemOneContent] = None
   criteria: List[str]
   'Descriptions ordered from lowest to highest score.'
 

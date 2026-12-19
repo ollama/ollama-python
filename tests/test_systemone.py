@@ -108,3 +108,23 @@ async def test_systemone_images(client_type, tmp_path):
   if inspect.isawaitable(response):
     response = await response
   assert response.answers['refund'].noul == 0.5
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('client_type', [ollama.Client, ollama.AsyncClient])
+async def test_systemone_default_instructions(client_type):
+  # Clef uses the question name as the instruction when none is supplied.
+  questions = {
+    'Refund requested?': {'type': 'noul'},
+    'Team': {'type': 'choice', 'criteria': {'billing': None, 'technical': None}},
+    'Urgency': {'type': 'score', 'criteria': ['Routine', 'Urgent']},
+  }
+
+  def handle(request):
+    assert json.loads(request.content)['questions'] == questions
+    return httpx.Response(200, json={'model': 'clef', 'answers': {}, 'usage': {'input_tokens': 1, 'output_tokens': 0}})
+
+  client = client_type(transport=httpx.MockTransport(handle))
+  response = client.systemone('clef', 'Duplicate charge', questions)
+  if inspect.isawaitable(response):
+    await response
