@@ -402,6 +402,10 @@ class Tool(SubscriptableBaseModel):
         anyOf: Optional[Sequence[Any]] = None  # noqa: N815 - JSON Schema keyword
         oneOf: Optional[Sequence[Any]] = None  # noqa: N815 - JSON Schema keyword
         allOf: Optional[Sequence[Any]] = None  # noqa: N815 - JSON Schema keyword
+        # An object parameter carries its own sub-schemas; without these the nested
+        # fields of a structured argument never reach the server.
+        properties: Optional[Mapping[str, Any]] = None
+        required: Optional[Sequence[str]] = None
 
       properties: Optional[Mapping[str, Property]] = None
 
