@@ -395,6 +395,17 @@ class Tool(SubscriptableBaseModel):
         items: Optional[Any] = None
         description: Optional[str] = None
         enum: Optional[Sequence[Any]] = None
+        # JSON Schema lets a parameter be described by a union of subschemas instead of a
+        # single `type`; pydantic emits these for optional parameters (e.g.
+        # `list[str] | None` becomes `anyOf: [array, null]`). Keep them as given, like
+        # `items`, so a schema built elsewhere reaches the server unchanged.
+        anyOf: Optional[Sequence[Any]] = None  # noqa: N815 - JSON Schema keyword
+        oneOf: Optional[Sequence[Any]] = None  # noqa: N815 - JSON Schema keyword
+        allOf: Optional[Sequence[Any]] = None  # noqa: N815 - JSON Schema keyword
+        # An object parameter carries its own sub-schemas; without these the nested
+        # fields of a structured argument never reach the server.
+        properties: Optional[Mapping[str, Any]] = None
+        required: Optional[Sequence[str]] = None
 
       properties: Optional[Mapping[str, Property]] = None
 
