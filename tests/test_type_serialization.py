@@ -3,8 +3,20 @@ from base64 import b64encode
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
-from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, ShowRequest
+from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, ShowRequest, WebSearchResponse
+
+
+@pytest.mark.parametrize('results', [None, [], [{'title': 'Ollama', 'url': 'https://ollama.com', 'content': 'Example'}]])
+def test_web_search_results_round_trip(results):
+  response = WebSearchResponse.model_validate({'results': results})
+  assert response.model_dump() == {'results': results}
+
+
+def test_web_search_results_required():
+  with pytest.raises(ValidationError):
+    WebSearchResponse.model_validate({})
 
 
 def test_image_serialization_bytes():
