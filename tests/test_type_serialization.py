@@ -158,3 +158,31 @@ def test_tool_property_union_schema_is_preserved():
   assert properties['drop_cols'] == {'anyOf': union, 'description': 'columns to drop'}
   assert properties['flag'] == {'oneOf': union}
   assert properties['combo'] == {'allOf': union}
+
+
+def test_tool_property_keeps_nested_object_schema():
+  # A structured argument carries its own properties and required list.
+  schema = {
+    'type': 'function',
+    'function': {
+      'name': 'plan_route',
+      'parameters': {
+        'type': 'object',
+        'properties': {
+          'origin': {
+            'type': 'object',
+            'description': 'start point',
+            'properties': {'lat': {'type': 'number'}, 'lon': {'type': 'number'}},
+            'required': ['lat', 'lon'],
+          }
+        },
+        'required': ['origin'],
+      },
+    },
+  }
+
+  request = ChatRequest(model='m', messages=[{'role': 'user', 'content': 'x'}], tools=[schema])
+  origin = json.loads(request.model_dump_json(exclude_none=True))['tools'][0]['function']['parameters']['properties']['origin']
+
+  assert origin['properties'] == {'lat': {'type': 'number'}, 'lon': {'type': 'number'}}
+  assert origin['required'] == ['lat', 'lon']
