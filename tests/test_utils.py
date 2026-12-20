@@ -137,6 +137,23 @@ def test_function_docstring_parsing():
   assert tool['function']['parameters']['properties']['y']['description'] == 'A list with multiple lines'
 
 
+def test_tool_description_starts_on_next_line():
+  def find(query: str, limit: int):
+    """Search articles.
+
+    Args:
+      query:
+        Search across
+        article titles.
+      limit (int):
+        Maximum number of results.
+    """
+
+  properties = convert_function_to_tool(find).model_dump()['function']['parameters']['properties']
+  assert properties['query']['description'] == 'Search across article titles.'
+  assert properties['limit']['description'] == 'Maximum number of results.'
+
+
 def test_skewed_docstring_parsing():
   def add_two_numbers(x: int, y: int) -> int:
     """
