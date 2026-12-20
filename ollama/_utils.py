@@ -48,7 +48,7 @@ def _parse_docstring(doc_string: Union[str, None]) -> dict[str, str]:
       parsed_docstring[last_key] = arg_description
 
     elif last_key and line:
-      parsed_docstring[last_key] += ' ' + line
+      parsed_docstring[last_key] = f'{parsed_docstring[last_key]} {line}'.lstrip()
 
   return parsed_docstring
 
