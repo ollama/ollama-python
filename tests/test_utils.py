@@ -1,6 +1,8 @@
 import json
 import sys
-from typing import Dict, List, Mapping, Sequence, Set, Tuple, Union
+from typing import Annotated, Dict, List, Mapping, Sequence, Set, Tuple, Union
+
+from pydantic import Field
 
 from ollama._utils import convert_function_to_tool
 
@@ -26,6 +28,19 @@ def test_function_to_tool_conversion():
   assert tool['function']['parameters']['properties']['x']['type'] == 'integer'
   assert tool['function']['parameters']['properties']['x']['description'] == 'The first number'
   assert tool['function']['parameters']['required'] == ['x']
+
+
+def test_function_parameter_description_falls_back_to_field():
+  def search(radius: Annotated[int, Field(description='Distance in metres')], limit: Annotated[int, Field(description='Result count')]):
+    """Find nearby images.
+
+    Args:
+      limit: Maximum number of images to return.
+    """
+
+  properties = convert_function_to_tool(search).model_dump()['function']['parameters']['properties']
+  assert properties['radius']['description'] == 'Distance in metres'
+  assert properties['limit']['description'] == 'Maximum number of images to return.'
 
 
 def test_function_with_no_args():
