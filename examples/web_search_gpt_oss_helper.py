@@ -21,7 +21,7 @@ class Page:
 
 @dataclass
 class BrowserStateData:
-  page_stack: List[str] = field(default_factory=list)
+  page_stack: List[Page] = field(default_factory=list)
   view_tokens: int = 1024
   url_to_page: Dict[str, Page] = field(default_factory=dict)
 
@@ -105,15 +105,8 @@ class Browser:
   def _save_page(self, page: Page) -> None:
     data = self.state.get_data()
     data.url_to_page[page.url] = page
-    data.page_stack.append(page.url)
+    data.page_stack.append(page)
     self.state.set_data(data)
-
-  def _page_from_stack(self, url: str) -> Page:
-    data = self.state.get_data()
-    page = data.url_to_page.get(url)
-    if not page:
-      raise ValueError(f'Page not found for url {url}')
-    return page
 
   def _join_lines_with_numbers(self, lines: List[str]) -> str:
     result = []
@@ -423,12 +416,12 @@ class Browser:
       if state.page_stack:
         if cursor >= len(state.page_stack):
           cursor = max(0, len(state.page_stack) - 1)
-        page = self._page_from_stack(state.page_stack[cursor])
+        page = state.page_stack[cursor]
       else:
         page = None
     else:
       if state.page_stack:
-        page = self._page_from_stack(state.page_stack[-1])
+        page = state.page_stack[-1]
 
     if isinstance(id, int):
       if not page:
@@ -488,7 +481,7 @@ class Browser:
       raise RuntimeError('No current page to display')
 
     cur = self.get_state()
-    cur.page_stack.append(page.url)
+    cur.page_stack.append(page)
     self.state.set_data(cur)
     cursor = len(cur.page_stack) - 1
     page_text = self._display_page(page, cursor, loc, num_lines)
@@ -499,12 +492,12 @@ class Browser:
     if cursor == -1:
       if not state.page_stack:
         raise RuntimeError('No pages to search in')
-      page = self._page_from_stack(state.page_stack[-1])
+      page = state.page_stack[-1]
       cursor = len(state.page_stack) - 1
     else:
       if cursor < 0 or cursor >= len(state.page_stack):
         cursor = max(0, min(cursor, len(state.page_stack) - 1))
-      page = self._page_from_stack(state.page_stack[cursor])
+      page = state.page_stack[cursor]
 
     find_page = self._build_find_results_page(pattern, page)
     self._save_page(find_page)
