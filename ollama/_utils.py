@@ -74,7 +74,7 @@ def convert_function_to_tool(func: Callable) -> Tool:
       types.discard('null')
 
     schema['properties'][k] = {
-      'description': parsed_docstring[k],
+      'description': parsed_docstring[k] or v.get('description', ''),
       'type': ', '.join(types),
     }
 
