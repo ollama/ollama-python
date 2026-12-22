@@ -141,3 +141,10 @@ def test_show_response_keeps_remote_model_metadata():
   local = ShowResponse.model_validate({'model_info': {}})
   assert local.remote_model is None
   assert local.remote_host is None
+
+
+def test_show_response_preserves_remote_model_without_host():
+  response = ShowResponse.model_validate({'model_info': {}, 'remote_model': 'example:latest'})
+  data = response.model_dump(exclude_none=True)
+  assert data['remote_model'] == 'example:latest'
+  assert 'remote_host' not in data
