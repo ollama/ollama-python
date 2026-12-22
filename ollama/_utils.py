@@ -73,10 +73,17 @@ def convert_function_to_tool(func: Callable) -> Tool:
       schema['required'].remove(k)
       types.discard('null')
 
-    schema['properties'][k] = {
-      'description': parsed_docstring[k],
-      'type': ', '.join(types),
-    }
+    # Keep everything else the parameter schema carries ($ref, items, properties, enum, ...).
+    # Rebuilding it from a type and a description dropped the shape of nested objects and arrays.
+    parameter = {key: value for key, value in v.items() if key not in ('anyOf', 'description', 'type')}
+    parameter['description'] = parsed_docstring[k]
+
+    # A parameter described by a reference has no type of its own; leave the type out rather than
+    # claim it is a string.
+    if 'anyOf' in v or 'type' in v:
+      parameter['type'] = ', '.join(types)
+
+    schema['properties'][k] = parameter
 
   tool = Tool(
     type='function',
