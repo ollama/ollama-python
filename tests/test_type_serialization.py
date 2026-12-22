@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, ShowRequest
+from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, ShowRequest, ShowResponse
 
 
 def test_image_serialization_bytes():
@@ -130,3 +130,21 @@ def test_think_boolean_serialization():
   assert ChatRequest(model='test-model', think=True).model_dump(exclude_none=True)['think'] is True
   assert ChatRequest(model='test-model', think=False).model_dump(exclude_none=True)['think'] is False
   assert 'think' not in ChatRequest(model='test-model', think=None).model_dump(exclude_none=True)
+
+
+def test_show_response_keeps_remote_model_metadata():
+  remote = {'remote_model': 'example:latest', 'remote_host': 'https://example.com'}
+  response = ShowResponse.model_validate({'model_info': {}, **remote})
+  assert response.remote_model == remote['remote_model']
+  assert response.remote_host == remote['remote_host']
+
+  local = ShowResponse.model_validate({'model_info': {}})
+  assert local.remote_model is None
+  assert local.remote_host is None
+
+
+def test_show_response_preserves_remote_model_without_host():
+  response = ShowResponse.model_validate({'model_info': {}, 'remote_model': 'example:latest'})
+  data = response.model_dump(exclude_none=True)
+  assert data['remote_model'] == 'example:latest'
+  assert 'remote_host' not in data
