@@ -389,12 +389,21 @@ class Tool(SubscriptableBaseModel):
       required: Optional[Sequence[str]] = None
 
       class Property(SubscriptableBaseModel):
-        model_config = ConfigDict(arbitrary_types_allowed=True)
+        model_config = ConfigDict(arbitrary_types_allowed=True, populate_by_name=True)
 
         type: Optional[Union[str, Sequence[str]]] = None
         items: Optional[Any] = None
         description: Optional[str] = None
         enum: Optional[Sequence[Any]] = None
+        # A parameter that is a nested model is described by a reference into $defs, not by a type.
+        ref: Optional[str] = Field(None, alias='$ref')
+
+        @model_serializer(mode='wrap')
+        def serialize_model(self, nxt):
+          output = nxt(self)
+          if 'ref' in output:
+            output['$ref'] = output.pop('ref')
+          return output
 
       properties: Optional[Mapping[str, Property]] = None
 
