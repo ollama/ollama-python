@@ -131,6 +131,7 @@ class BaseClient(contextlib.AbstractContextManager, contextlib.AbstractAsyncCont
 
 
 CONNECTION_ERROR_MESSAGE = 'Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download'
+INCOMPLETE_STREAM_MESSAGE = 'Response stream ended without a final done record'
 
 
 class Client(BaseClient):
@@ -194,16 +195,22 @@ class Client(BaseClient):
             e.response.read()
             raise ResponseError(e.response.text, e.response.status_code) from None
 
-          done = False
-          for line in r.iter_lines():
-            part = json.loads(line)
-            if err := part.get('error'):
-              raise ResponseError(err)
-            done = done or part.get('done') is True
-            yield cls(**part)
+          needs_done = cls in (ChatResponse, GenerateResponse)
+          try:
+            for line in r.iter_lines():
+              part = json.loads(line)
+              if err := part.get('error'):
+                raise ResponseError(err)
+              if part.get('done') is True:
+                needs_done = False
+              yield cls(**part)
+          except httpx.RemoteProtocolError as exc:
+            if not needs_done:
+              raise
+            raise ResponseError(INCOMPLETE_STREAM_MESSAGE) from exc
 
-          if cls in (ChatResponse, GenerateResponse) and not done:
-            raise ResponseError('Response stream ended without a final done record')
+          if needs_done:
+            raise ResponseError(INCOMPLETE_STREAM_MESSAGE)
 
       return inner()
 
@@ -832,16 +839,22 @@ class AsyncClient(BaseClient):
             await e.response.aread()
             raise ResponseError(e.response.text, e.response.status_code) from None
 
-          done = False
-          async for line in r.aiter_lines():
-            part = json.loads(line)
-            if err := part.get('error'):
-              raise ResponseError(err)
-            done = done or part.get('done') is True
-            yield cls(**part)
+          needs_done = cls in (ChatResponse, GenerateResponse)
+          try:
+            async for line in r.aiter_lines():
+              part = json.loads(line)
+              if err := part.get('error'):
+                raise ResponseError(err)
+              if part.get('done') is True:
+                needs_done = False
+              yield cls(**part)
+          except httpx.RemoteProtocolError as exc:
+            if not needs_done:
+              raise
+            raise ResponseError(INCOMPLETE_STREAM_MESSAGE) from exc
 
-          if cls in (ChatResponse, GenerateResponse) and not done:
-            raise ResponseError('Response stream ended without a final done record')
+          if needs_done:
+            raise ResponseError(INCOMPLETE_STREAM_MESSAGE)
 
       return inner()
 
