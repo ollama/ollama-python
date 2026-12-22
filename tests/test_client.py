@@ -35,12 +35,17 @@ class PrefixPattern(URIPattern):
     return uri.startswith(self.prefix)
 
 
-@pytest.fixture(params=['chat', 'generate'])
+@pytest.fixture(params=[('chat', False), ('generate', False), ('chat', True), ('generate', True)])
 def incomplete_stream_endpoint(httpserver: HTTPServer, request):
-  endpoint = request.param
+  endpoint, truncated = request.param
   output = {'message': {'role': 'assistant', 'content': 'partial'}} if endpoint == 'chat' else {'response': 'partial'}
   chunk = {'model': 'dummy', 'done': False, **output}
-  httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST').respond_with_data(json.dumps(chunk) + '\n', content_type='application/x-ndjson')
+  body = json.dumps(chunk) + '\n'
+  response = Response(body, content_type='application/x-ndjson')
+  if truncated:
+    # Close the connection before the advertised HTTP body is complete.
+    response.content_length = len(body) + 1
+  httpserver.expect_ordered_request(f'/api/{endpoint}', method='POST').respond_with_response(response)
   return endpoint
 
 
