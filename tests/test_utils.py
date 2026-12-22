@@ -2,6 +2,9 @@ import json
 import sys
 from typing import Dict, List, Mapping, Sequence, Set, Tuple, Union
 
+from pydantic import BaseModel
+
+from ollama._types import ChatRequest, Message
 from ollama._utils import convert_function_to_tool
 
 
@@ -193,11 +196,43 @@ def test_function_with_only_description():
     'defs': None,
     'items': None,
     'properties': {
-      'x': {'type': 'integer', 'description': '', 'enum': None, 'items': None},
-      'y': {'type': 'integer', 'description': '', 'enum': None, 'items': None},
+      'x': {'type': 'integer', 'description': '', 'enum': None, 'items': None, '$ref': None},
+      'y': {'type': 'integer', 'description': '', 'enum': None, 'items': None, '$ref': None},
     },
     'required': ['x', 'y'],
   }
+
+
+def test_function_with_nested_model_parameter():
+  class Point(BaseModel):
+    x: int
+    y: int
+
+  def midpoint(origin: Point) -> float:
+    """
+    Midpoint of a point.
+
+    Args:
+      origin: the start point
+
+    Returns:
+      float: the midpoint
+    """
+    return 0.0
+
+  tool = convert_function_to_tool(midpoint)
+  parameters = tool.model_dump(exclude_none=True)['function']['parameters']
+
+  # The parameter refers to the definition instead of claiming to be a string, and the
+  # definition is there for the server to resolve the reference against.
+  assert parameters['properties']['origin'] == {'description': 'the start point', '$ref': '#/$defs/Point'}
+  assert 'Point' in parameters['defs']
+
+  # The same holds for the payload that goes over the wire.
+  request = ChatRequest(model='m', messages=[Message(role='user', content='hi')], tools=[tool])
+  sent = request.model_dump(exclude_none=True)['tools'][0]['function']['parameters']
+  assert sent['properties']['origin'] == {'description': 'the start point', '$ref': '#/$defs/Point'}
+  assert 'Point' in sent['$defs']
 
 
 def test_function_with_yields():
