@@ -110,10 +110,9 @@ curl https://ollama.com/api/tags
 3) Generate a response via the cloud API:
 
 ```python
-import os
 from ollama import Client
 
-client = Client(host='https://ollama.com', headers={'Authorization': 'Bearer ' + os.environ.get('OLLAMA_API_KEY')})
+client = Client(host='https://ollama.com')  # Reads OLLAMA_API_KEY from the environment.
 
 messages = [
   {
