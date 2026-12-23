@@ -256,3 +256,36 @@ def test_function_with_parentheses():
   tool = convert_function_to_tool(func_with_parentheses_and_args).model_dump()
   assert tool['function']['parameters']['properties']['a']['description'] == 'First (:thing) number to add'
   assert tool['function']['parameters']['properties']['b']['description'] == 'Second number to add'
+
+
+def test_function_with_arguments_section():
+  def forecast(city: str, units: str):
+    """Get a weather forecast.
+
+    Arguments:
+        city: City name.
+        units (str): Temperature units,
+            either Celsius or Fahrenheit.
+
+    Returns:
+        The forecast.
+    """
+
+  function = convert_function_to_tool(forecast).model_dump()['function']
+  assert function['description'] == 'Get a weather forecast.'
+  properties = function['parameters']['properties']
+  assert properties['city']['description'] == 'City name.'
+  assert properties['units']['description'] == 'Temperature units, either Celsius or Fahrenheit.'
+
+
+def test_arguments_parameter_with_wrapped_description():
+  def run(arguments: str):
+    """Run a command.
+
+    Args:
+        arguments:
+            Command line arguments.
+    """
+
+  properties = convert_function_to_tool(run).model_dump()['function']['parameters']['properties']
+  assert properties['arguments']['description'].strip() == 'Command line arguments.'
