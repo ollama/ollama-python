@@ -18,7 +18,7 @@ def _parse_docstring(doc_string: Union[str, None]) -> dict[str, str]:
   key = str(hash(doc_string))
   for line in doc_string.splitlines():
     lowered_line = line.lower().strip()
-    if lowered_line.startswith('args:'):
+    if lowered_line.startswith('args:') or (key != 'args' and lowered_line == 'arguments:'):
       key = 'args'
     elif lowered_line.startswith(('returns:', 'yields:', 'raises:')):
       key = '_'
