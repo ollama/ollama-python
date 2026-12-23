@@ -1,6 +1,4 @@
-import tempfile
 from base64 import b64encode
-from pathlib import Path
 
 import pytest
 
@@ -31,20 +29,18 @@ def test_image_serialization_plain_string():
   assert img.model_dump() == 'not a path or base64'  # Should return as-is
 
 
-def test_image_serialization_path():
-  with tempfile.NamedTemporaryFile() as temp_file:
-    temp_file.write(b'test file content')
-    temp_file.flush()
-    img = Image(value=Path(temp_file.name))
-    assert img.model_dump() == b64encode(b'test file content').decode()
+def test_image_serialization_path(tmp_path):
+  temp_file = tmp_path / 'image.bin'
+  temp_file.write_bytes(b'test file content')
+  img = Image(value=temp_file)
+  assert img.model_dump() == b64encode(b'test file content').decode()
 
 
-def test_image_serialization_string_path():
-  with tempfile.NamedTemporaryFile() as temp_file:
-    temp_file.write(b'test file content')
-    temp_file.flush()
-    img = Image(value=temp_file.name)
-    assert img.model_dump() == b64encode(b'test file content').decode()
+def test_image_serialization_string_path(tmp_path):
+  temp_file = tmp_path / 'image.bin'
+  temp_file.write_bytes(b'test file content')
+  img = Image(value=str(temp_file))
+  assert img.model_dump() == b64encode(b'test file content').decode()
 
   with pytest.raises(ValueError):
     img = Image(value='some_path/that/does/not/exist.png')
