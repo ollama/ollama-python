@@ -365,6 +365,9 @@ class Browser:
 
     for query_results in normalized.get('results', {}).values():
       for i, r in enumerate(query_results):
+        # Leave empty results uncached so open() can fetch the page on demand.
+        if not r['content'].strip():
+          continue
         ws = WebSearchResult(
           title=r.get('title', ''),
           url=r.get('url', ''),
