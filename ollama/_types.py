@@ -168,12 +168,20 @@ class Image(BaseModel):
   @model_serializer
   def serialize_model(self):
     if isinstance(self.value, (Path, bytes)):
-      return b64encode(self.value.read_bytes() if isinstance(self.value, Path) else self.value).decode()
+      data = self.value.read_bytes() if isinstance(self.value, Path) else self.value
+      if not data:
+        raise ValueError('Invalid image data, expected base64 string or path to image file')
+      return b64encode(data).decode()
 
     if isinstance(self.value, str):
       try:
         if Path(self.value).exists():
-          return b64encode(Path(self.value).read_bytes()).decode()
+          data = Path(self.value).read_bytes()
+          if not data:
+            raise ValueError('Invalid image data, expected base64 string or path to image file')
+          return b64encode(data).decode()
+      except ValueError:
+        raise
       except Exception:
         # Long base64 string can't be wrapped in Path, so try to treat as base64 string
         pass
@@ -182,12 +190,16 @@ class Image(BaseModel):
       if self.value.split('.')[-1].lower() in ('png', 'jpg', 'jpeg', 'webp'):
         raise ValueError(f'File {self.value} does not exist')
 
+      # Line breaks in wrapped base64 are not part of the encoding.
+      cleaned = self.value.strip().replace('\r', '').replace('\n', '')
       try:
-        # Try to decode to check if it's already base64
-        b64decode(self.value)
-        return self.value
+        # validate=True so characters outside the base64 alphabet are
+        # rejected instead of being silently discarded before decoding.
+        if not b64decode(cleaned, validate=True):
+          raise ValueError('Invalid image data, expected base64 string or path to image file')
       except Exception:
         raise ValueError('Invalid image data, expected base64 string or path to image file') from Exception
+      return cleaned
 
 
 class _ReturnedImage(str):
