@@ -90,7 +90,8 @@ def response_field_samples(spec, schema, path=(), seed=None):
     for member in field_type:
       yield from response_field_samples(spec, {**schema, 'type': member}, path, seed)
   elif is_object and schema.get('properties'):
-    seed = seed or {}
+    # Seeds describe the pinned spec. A newer spec may change the type of a field.
+    seed = seed if isinstance(seed, dict) else {}
     for key, child in schema['properties'].items():
       for location, fragment, value in response_field_samples(spec, child, (*path, key), seed.get(key)):
         yield location, {**seed, key: fragment}, value
@@ -99,7 +100,8 @@ def response_field_samples(spec, schema, path=(), seed=None):
     if not isinstance(items, dict):
       yield path, None, UNSUPPORTED
       return
-    for location, fragment, value in response_field_samples(spec, items, (*path, 0), seed[0] if seed else None):
+    item_seed = seed[0] if isinstance(seed, list) and seed else None
+    for location, fragment, value in response_field_samples(spec, items, (*path, 0), item_seed):
       yield location, [fragment], value
   elif 'oneOf' in schema or 'anyOf' in schema:
     for variant in schema.get('oneOf', schema.get('anyOf', [])):
@@ -113,7 +115,7 @@ def response_field_samples(spec, schema, path=(), seed=None):
     elif field_type in (None, 'boolean') and name == 'done':
       values = [True]
     elif field_type == 'object':
-      values = [seed or {'key': 'value'}]
+      values = [seed if isinstance(seed, dict) and seed else {'key': 'value'}]
     else:
       values = SCALARS.get(field_type, [])
       if not values:
