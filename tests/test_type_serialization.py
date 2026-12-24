@@ -27,8 +27,21 @@ def test_image_serialization_long_base64_string():
 
 
 def test_image_serialization_plain_string():
-  img = Image(value='not a path or base64')
-  assert img.model_dump() == 'not a path or base64'  # Should return as-is
+  # A plain string is neither an existing path nor valid base64, so it must
+  # be rejected rather than forwarded to the server as image data.
+  with pytest.raises(ValueError, match='Invalid image data'):
+    Image(value='not a path or base64').model_dump()
+
+
+@pytest.mark.parametrize('value', ['', '   ', '!!!', '====', b''])
+def test_image_serialization_empty_or_non_base64(value):
+  with pytest.raises(ValueError, match='Invalid image data'):
+    Image(value=value).model_dump()
+
+
+def test_image_serialization_wrapped_base64_string():
+  # Line-wrapped base64 is accepted and returned without the whitespace.
+  assert Image(value='aGVs\nbG8=').model_dump() == 'aGVsbG8='
 
 
 def test_image_serialization_path():
