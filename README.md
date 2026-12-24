@@ -146,6 +146,22 @@ response = client.chat(
 )
 ```
 
+## Transcribe audio
+
+Use an Ollama server and model that support [audio transcription](https://docs.ollama.com/api/audio-transcriptions):
+
+```python
+import ollama
+
+result = ollama.transcribe('gemma4:e2b', 'recording.wav', language='pt', timestamps=True)
+print(result.text)
+for segment in result.segments or []:
+  print(segment.start, segment.end, segment.text)
+```
+
+Timestamps describe segments, not individual words. Omit `timestamps` for just the text.
+`Client.transcribe` and `AsyncClient.transcribe` accept the same arguments; the async method reads the file into memory.
+
 ## Async client
 
 The `AsyncClient` class is used to make asynchronous requests. It can be configured with the same fields as the `Client` class.
