@@ -10,6 +10,7 @@ from os import PathLike
 from pathlib import Path
 from typing import (
   Any,
+  BinaryIO,
   Callable,
   Dict,
   List,
@@ -22,6 +23,7 @@ from typing import (
   Union,
   overload,
 )
+from uuid import uuid4
 
 import anyio
 from pydantic.json_schema import JsonSchemaValue
@@ -72,6 +74,7 @@ from ollama._types import (
   SystemOneRequest,
   SystemOneResponse,
   Tool,
+  TranscriptionResponse,
   WebFetchRequest,
   WebFetchResponse,
   WebSearchRequest,
@@ -80,6 +83,20 @@ from ollama._types import (
 )
 
 T = TypeVar('T')
+
+
+def _transcription_request(model: str, filename: str, audio: Union[bytes, BinaryIO], language: Optional[str], prompt: Optional[str], timestamps: bool) -> Dict[str, Any]:
+  data = {'model': model, 'response_format': 'verbose_json' if timestamps else 'json'}
+  if language is not None:
+    data['language'] = language
+  if prompt is not None:
+    data['prompt'] = prompt
+  # Override BaseClient's JSON content type. HTTPX uses this same boundary to encode the multipart body.
+  return {
+    'headers': {'Content-Type': f'multipart/form-data; boundary={uuid4().hex}'},
+    'data': data,
+    'files': {'file': (filename, audio)},
+  }
 
 
 class BaseClient(contextlib.AbstractContextManager, contextlib.AbstractAsyncContextManager):
@@ -440,6 +457,25 @@ class Client(BaseClient):
         keep_alive=keep_alive,
       ).model_dump(exclude_none=True),
     )
+
+  def transcribe(
+    self,
+    model: str,
+    file: Union[str, PathLike[str]],
+    *,
+    language: Optional[str] = None,
+    prompt: Optional[str] = None,
+    timestamps: bool = False,
+  ) -> TranscriptionResponse:
+    """Transcribe a local audio file, optionally returning segment timestamps in seconds."""
+    path = Path(file)
+    with path.open('rb') as audio:
+      return self._request(
+        TranscriptionResponse,
+        'POST',
+        '/v1/audio/transcriptions',
+        **_transcription_request(model, path.name, audio, language, prompt, timestamps),
+      )
 
   def embed(
     self,
@@ -1117,6 +1153,25 @@ class AsyncClient(BaseClient):
         questions=questions,
         keep_alive=keep_alive,
       ).model_dump(exclude_none=True),
+    )
+
+  async def transcribe(
+    self,
+    model: str,
+    file: Union[str, PathLike[str]],
+    *,
+    language: Optional[str] = None,
+    prompt: Optional[str] = None,
+    timestamps: bool = False,
+  ) -> TranscriptionResponse:
+    """Transcribe a local audio file without blocking the event loop on disk reads."""
+    path = anyio.Path(file)
+    audio = await path.read_bytes()
+    return await self._request(
+      TranscriptionResponse,
+      'POST',
+      '/v1/audio/transcriptions',
+      **_transcription_request(model, path.name, audio, language, prompt, timestamps),
     )
 
   async def embed(

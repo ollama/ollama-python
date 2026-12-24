@@ -27,6 +27,8 @@ from ollama._types import (
   SystemOneScoreQuestion,
   SystemOneUsage,
   Tool,
+  TranscriptionResponse,
+  TranscriptionSegment,
   WebFetchResponse,
   WebSearchResponse,
 )
@@ -61,6 +63,8 @@ __all__ = [
   'SystemOneScoreQuestion',
   'SystemOneUsage',
   'Tool',
+  'TranscriptionResponse',
+  'TranscriptionSegment',
   'WebFetchResponse',
   'WebSearchResponse',
 ]
@@ -82,3 +86,4 @@ ps = _client.ps
 web_search = _client.web_search
 web_fetch = _client.web_fetch
 systemone = _client.systemone
+transcribe = _client.transcribe

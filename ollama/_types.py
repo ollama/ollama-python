@@ -480,6 +480,23 @@ class EmbedResponse(BaseGenerateResponse):
   'Embeddings of the inputs.'
 
 
+class TranscriptionSegment(SubscriptableBaseModel):
+  id: int
+  start: float
+  end: float
+  text: str
+
+
+class TranscriptionResponse(SubscriptableBaseModel):
+  """Text and optional segment metadata returned by the audio transcription endpoint."""
+
+  text: str
+  task: Optional[str] = None
+  language: Optional[str] = None
+  duration: Optional[float] = None
+  segments: Optional[Sequence[TranscriptionSegment]] = None
+
+
 class EmbeddingsRequest(BaseRequest):
   prompt: Optional[str] = None
   'Prompt to generate embeddings from.'
