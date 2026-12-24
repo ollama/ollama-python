@@ -57,6 +57,23 @@ def test_boolean_schema_does_not_hide_other_gaps(latest, schema):
   assert '`one_count` — `missing`' in report
 
 
+@pytest.mark.parametrize(
+  ('field', 'schema'),
+  [
+    ('logprobs', {'type': 'object'}),
+    ('logprobs', {'type': 'object', 'properties': {'text': {'type': 'string'}}}),
+    ('done', {'type': 'array', 'items': {'type': 'integer'}}),
+  ],
+)
+def test_changed_field_shape_does_not_hide_other_gaps(latest, field, schema):
+  props = response_schema(latest, 'generate')['properties']
+  props[field] = schema
+  props['new_count'] = {'type': 'integer'}
+  report = response_update.drift_report(latest)
+  assert f'`{field}` — `validation:' in report
+  assert '`new_count` — `missing`' in report
+
+
 def test_nested_validation_errors_do_not_hide_other_gaps(latest, monkeypatch):
   monkeypatch.setitem(KNOWN_GAPS, 'generate', {'logprobs[].bytes[]': 'missing'})
   props = response_schema(latest, 'generate')['properties']
