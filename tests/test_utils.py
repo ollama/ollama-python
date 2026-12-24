@@ -1,6 +1,8 @@
 import json
 import sys
-from typing import Dict, List, Mapping, Sequence, Set, Tuple, Union
+from typing import Annotated, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
+
+from pydantic import Field
 
 from ollama._utils import convert_function_to_tool
 
@@ -256,3 +258,19 @@ def test_function_with_parentheses():
   tool = convert_function_to_tool(func_with_parentheses_and_args).model_dump()
   assert tool['function']['parameters']['properties']['a']['description'] == 'First (:thing) number to add'
   assert tool['function']['parameters']['properties']['b']['description'] == 'Second number to add'
+
+
+def test_function_with_nullable_annotated_default():
+  def only_optional(city: Annotated[Optional[str], Field(default=None)] = None):
+    pass
+
+  def mixed(country: str, city: Annotated[Optional[str], Field(default=None)] = None):
+    pass
+
+  tool = convert_function_to_tool(only_optional).model_dump()
+  assert not tool['function']['parameters']['required']
+  assert tool['function']['parameters']['properties']['city']['type'] == 'string'
+
+  tool = convert_function_to_tool(mixed).model_dump()
+  assert tool['function']['parameters']['required'] == ['country']
+  assert tool['function']['parameters']['properties']['city']['type'] == 'string'
