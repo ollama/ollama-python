@@ -421,10 +421,13 @@ class Client(BaseClient):
     questions: Mapping[str, Union[SystemOneQuestion, Mapping[str, Any]]],
     keep_alive: Optional[Union[float, str]] = None,
     images: Optional[Sequence[Union[str, bytes, Image]]] = None,
+    *,
+    runner: Optional[str] = None,
   ) -> SystemOneResponse:
     """Score choice, noul, and score questions with a System One decision model.
 
     `images` are shared by all questions, in order; only models that accept images (such as Clef) support them.
+    `runner` selects a local model variant, for example `mlx` or `llamacpp`.
 
     Returns one JSON response. Streaming is not supported.
     """
@@ -434,6 +437,7 @@ class Client(BaseClient):
       '/v1/systemone',
       json=SystemOneRequest(
         model=model,
+        runner=runner,
         state=state,
         images=list(_copy_images(images)) if images else None,
         questions=questions,
@@ -1099,10 +1103,13 @@ class AsyncClient(BaseClient):
     questions: Mapping[str, Union[SystemOneQuestion, Mapping[str, Any]]],
     keep_alive: Optional[Union[float, str]] = None,
     images: Optional[Sequence[Union[str, bytes, Image]]] = None,
+    *,
+    runner: Optional[str] = None,
   ) -> SystemOneResponse:
     """Score choice, noul, and score questions with a System One decision model.
 
     `images` are shared by all questions, in order; only models that accept images (such as Clef) support them.
+    `runner` selects a local model variant, for example `mlx` or `llamacpp`.
 
     Returns one JSON response. Streaming is not supported.
     """
@@ -1112,6 +1119,7 @@ class AsyncClient(BaseClient):
       '/v1/systemone',
       json=SystemOneRequest(
         model=model,
+        runner=runner,
         state=state,
         images=list(_copy_images(images)) if images else None,
         questions=questions,
