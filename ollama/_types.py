@@ -365,6 +365,9 @@ class Message(SubscriptableBaseModel):
       arguments: Mapping[str, Any]
       'Arguments of the function.'
 
+      index: Optional[int] = None
+      'Index of the function.'
+
     function: Function
     'Function to be called.'
 
