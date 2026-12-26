@@ -43,8 +43,13 @@ KNOWN_GAPS = {
 
 
 def resolve(spec, schema):
+  seen = set()
   while isinstance(schema, dict) and '$ref' in schema:
-    schema = spec['components']['schemas'][schema['$ref'].removeprefix('#/components/schemas/')]
+    ref = schema['$ref']
+    if ref in seen:
+      return {}  # A chain of aliases with no concrete schema has no sample.
+    seen.add(ref)
+    schema = spec['components']['schemas'][ref.removeprefix('#/components/schemas/')]
   return schema
 
 
@@ -73,7 +78,7 @@ def describe_differences(differences):
 UNSUPPORTED = object()
 
 
-def response_field_samples(spec, schema, path=(), seed=None):
+def response_field_samples(spec, schema, path=(), seed=None, ancestors=()):
   """Yield a field path, a reply containing it, and the value the SDK should expose (UNSUPPORTED if there is no sample)."""
   schema = resolve(spec, schema)
   if schema is False:
@@ -81,29 +86,31 @@ def response_field_samples(spec, schema, path=(), seed=None):
   if schema is True:
     yield path, seed, seed
     return
-  if {'allOf', 'prefixItems', 'patternProperties'} & schema.keys() or isinstance(schema.get('additionalProperties'), dict):
+  # Only stop recursion on this path. Sibling fields may reference the same component.
+  if id(schema) in ancestors or {'allOf', 'prefixItems', 'patternProperties'} & schema.keys() or isinstance(schema.get('additionalProperties'), dict):
     yield path, None, UNSUPPORTED
     return
+  ancestors = (*ancestors, id(schema))
   field_type = schema.get('type')
   is_object = field_type in (None, 'object')
   if isinstance(field_type, list) and {'enum', 'oneOf', 'anyOf'}.isdisjoint(schema):
     for member in field_type:
-      yield from response_field_samples(spec, {**schema, 'type': member}, path, seed)
+      yield from response_field_samples(spec, {**schema, 'type': member}, path, seed, ancestors)
   elif is_object and schema.get('properties'):
     seed = seed or {}
     for key, child in schema['properties'].items():
-      for location, fragment, value in response_field_samples(spec, child, (*path, key), seed.get(key)):
+      for location, fragment, value in response_field_samples(spec, child, (*path, key), seed.get(key), ancestors):
         yield location, {**seed, key: fragment}, value
   elif field_type == 'array':
     items = schema.get('items')
     if not isinstance(items, dict):
       yield path, None, UNSUPPORTED
       return
-    for location, fragment, value in response_field_samples(spec, items, (*path, 0), seed[0] if seed else None):
+    for location, fragment, value in response_field_samples(spec, items, (*path, 0), seed[0] if seed else None, ancestors):
       yield location, [fragment], value
   elif 'oneOf' in schema or 'anyOf' in schema:
     for variant in schema.get('oneOf', schema.get('anyOf', [])):
-      yield from response_field_samples(spec, variant, path, seed)
+      yield from response_field_samples(spec, variant, path, seed, ancestors)
   else:
     name = path[-1] if path else None
     if 'enum' in schema:
