@@ -4,7 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, ShowRequest
+from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, Options, ShowRequest
+
+
+@pytest.mark.parametrize('stop', ['END', ['END']])
+def test_single_stop_sequence(stop):
+  request = GenerateRequest(model='test-model', options=Options(stop=stop))
+  assert request.model_dump(exclude_none=True)['options'] == {'stop': ['END']}
 
 
 def test_image_serialization_bytes():

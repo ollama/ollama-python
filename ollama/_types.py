@@ -140,6 +140,11 @@ class Options(SubscriptableBaseModel):
   penalize_newline: Optional[bool] = None
   stop: Optional[Sequence[str]] = None
 
+  @field_validator('stop', mode='before')
+  @classmethod
+  def _normalize_stop(cls, value: Any) -> Any:
+    return [value] if isinstance(value, str) else value
+
 
 class BaseRequest(SubscriptableBaseModel):
   model: Annotated[str, Field(min_length=1)]
