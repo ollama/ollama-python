@@ -539,6 +539,8 @@ class CreateRequest(BaseStreamableRequest):
   messages: Optional[Sequence[Union[Mapping[str, Any], Message]]] = None
   renderer: Optional[str] = None
   parser: Optional[str] = None
+  requires: Optional[str] = None
+  'Minimum Ollama version required by the model.'
   capabilities: Optional[List[str]] = None
 
 

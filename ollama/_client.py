@@ -587,6 +587,7 @@ class Client(BaseClient):
     stream: Literal[False] = False,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
+    requires: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
   ) -> ProgressResponse: ...
 
@@ -607,6 +608,7 @@ class Client(BaseClient):
     stream: Literal[True] = True,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
+    requires: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
   ) -> Iterator[ProgressResponse]: ...
 
@@ -626,9 +628,12 @@ class Client(BaseClient):
     stream: bool = False,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
+    requires: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
   ) -> Union[ProgressResponse, Iterator[ProgressResponse]]:
     """
+    Set `requires` to the minimum Ollama version needed by this model.
+
     Raises `ResponseError` if the request could not be fulfilled.
 
     Returns `ProgressResponse` if `stream` is `False`, otherwise returns a `ProgressResponse` generator.
@@ -651,6 +656,7 @@ class Client(BaseClient):
         messages=messages,
         renderer=renderer,
         parser=parser,
+        requires=requires,
         capabilities=capabilities,
       ).model_dump(exclude_none=True),
       stream=stream,
@@ -1265,6 +1271,7 @@ class AsyncClient(BaseClient):
     stream: Literal[False] = False,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
+    requires: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
   ) -> ProgressResponse: ...
 
@@ -1285,6 +1292,7 @@ class AsyncClient(BaseClient):
     stream: Literal[True] = True,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
+    requires: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
   ) -> AsyncIterator[ProgressResponse]: ...
 
@@ -1304,9 +1312,12 @@ class AsyncClient(BaseClient):
     stream: bool = False,
     renderer: Optional[str] = None,
     parser: Optional[str] = None,
+    requires: Optional[str] = None,
     capabilities: Optional[List[str]] = None,
   ) -> Union[ProgressResponse, AsyncIterator[ProgressResponse]]:
     """
+    Set `requires` to the minimum Ollama version needed by this model.
+
     Raises `ResponseError` if the request could not be fulfilled.
 
     Returns `ProgressResponse` if `stream` is `False`, otherwise returns a `ProgressResponse` generator.
@@ -1330,6 +1341,7 @@ class AsyncClient(BaseClient):
         messages=messages,
         renderer=renderer,
         parser=parser,
+        requires=requires,
         capabilities=capabilities,
       ).model_dump(exclude_none=True),
       stream=stream,
