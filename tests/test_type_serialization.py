@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, ShowRequest
+from ollama._types import ChatRequest, CreateRequest, GenerateRequest, Image, Message, ShowRequest
 
 
 def test_image_serialization_bytes():
@@ -130,3 +130,28 @@ def test_think_boolean_serialization():
   assert ChatRequest(model='test-model', think=True).model_dump(exclude_none=True)['think'] is True
   assert ChatRequest(model='test-model', think=False).model_dump(exclude_none=True)['think'] is False
   assert 'think' not in ChatRequest(model='test-model', think=None).model_dump(exclude_none=True)
+
+
+def test_tool_call_function_index_serialization():
+  indexed = Message(
+    role='assistant',
+    content='',
+    tool_calls=[
+      {'function': {'name': 'invoice_status', 'arguments': {'ref': 'INV-42'}, 'index': 0}},
+      {'function': {'name': 'invoice_status', 'arguments': {'ref': 'INV-60'}, 'index': 1}},
+    ],
+  )
+  assert indexed.tool_calls is not None
+  assert [call.function.index for call in indexed.tool_calls] == [0, 1]
+  assert [call['function']['index'] for call in indexed['tool_calls']] == [0, 1]
+  dumped_indexed = indexed.model_dump(exclude_none=True)
+  assert [call['function']['index'] for call in dumped_indexed['tool_calls']] == [0, 1]
+
+  unindexed = Message(
+    role='assistant',
+    content='',
+    tool_calls=[{'function': {'name': 'legacy', 'arguments': {}}}],
+  )
+  assert unindexed.tool_calls is not None
+  assert unindexed.tool_calls[0].function.index is None
+  assert 'index' not in unindexed.model_dump(exclude_none=True)['tool_calls'][0]['function']

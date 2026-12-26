@@ -1634,3 +1634,71 @@ def test_client_chat_with_think_level(httpserver: HTTPServer):
   assert response['model'] == 'qwen3.8:27b'
   assert response['message']['content'] == 'Hi there.'
   assert response['message']['thinking'] == 'Thinking deeply...'
+
+
+@pytest.mark.parametrize('stream', [False, True])
+def test_client_chat_preserves_tool_call_function_index_on_replay(httpserver: HTTPServer, stream: bool):
+  tool_calls = [
+    {'function': {'name': 'invoice_status', 'arguments': {'ref': 'INV-42'}, 'index': 0}},
+    {'function': {'name': 'invoice_status', 'arguments': {'ref': 'INV-60'}, 'index': 1}},
+  ]
+  payload = {'model': 'dummy', 'done': True, 'message': {'role': 'assistant', 'content': '', 'tool_calls': tool_calls}}
+
+  if stream:
+    httpserver.expect_ordered_request('/api/chat', method='POST').respond_with_data(json.dumps(payload) + '\n', content_type='application/x-ndjson')
+  else:
+    httpserver.expect_ordered_request('/api/chat', method='POST').respond_with_json(payload)
+
+  httpserver.expect_ordered_request(
+    '/api/chat',
+    method='POST',
+    json={
+      'model': 'dummy',
+      'messages': [{'role': 'assistant', 'tool_calls': tool_calls}],
+      'tools': [],
+      'stream': False,
+    },
+  ).respond_with_json({'model': 'dummy', 'done': True, 'message': {'role': 'assistant', 'content': 'Done'}})
+
+  client = Client(httpserver.url_for('/'))
+  response = client.chat('dummy', messages=[{'role': 'user', 'content': 'Check both'}], stream=stream)
+  first = next(iter(response)) if stream else response
+  assert first.message.tool_calls is not None
+  assert [call.function.index for call in first.message.tool_calls] == [0, 1]
+
+  follow_up = client.chat('dummy', messages=[first.message])
+  assert follow_up.message.content == 'Done'
+
+
+@pytest.mark.parametrize('stream', [False, True])
+async def test_async_client_chat_preserves_tool_call_function_index_on_replay(httpserver: HTTPServer, stream: bool):
+  tool_calls = [
+    {'function': {'name': 'invoice_status', 'arguments': {'ref': 'INV-42'}, 'index': 0}},
+    {'function': {'name': 'invoice_status', 'arguments': {'ref': 'INV-60'}, 'index': 1}},
+  ]
+  payload = {'model': 'dummy', 'done': True, 'message': {'role': 'assistant', 'content': '', 'tool_calls': tool_calls}}
+
+  if stream:
+    httpserver.expect_ordered_request('/api/chat', method='POST').respond_with_data(json.dumps(payload) + '\n', content_type='application/x-ndjson')
+  else:
+    httpserver.expect_ordered_request('/api/chat', method='POST').respond_with_json(payload)
+
+  httpserver.expect_ordered_request(
+    '/api/chat',
+    method='POST',
+    json={
+      'model': 'dummy',
+      'messages': [{'role': 'assistant', 'tool_calls': tool_calls}],
+      'tools': [],
+      'stream': False,
+    },
+  ).respond_with_json({'model': 'dummy', 'done': True, 'message': {'role': 'assistant', 'content': 'Done'}})
+
+  client = AsyncClient(httpserver.url_for('/'))
+  response = await client.chat('dummy', messages=[{'role': 'user', 'content': 'Check both'}], stream=stream)
+  first = await anext(response) if stream else response
+  assert first.message.tool_calls is not None
+  assert [call.function.index for call in first.message.tool_calls] == [0, 1]
+
+  follow_up = await client.chat('dummy', messages=[first.message])
+  assert follow_up.message.content == 'Done'
