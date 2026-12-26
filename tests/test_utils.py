@@ -256,3 +256,23 @@ def test_function_with_parentheses():
   tool = convert_function_to_tool(func_with_parentheses_and_args).model_dump()
   assert tool['function']['parameters']['properties']['a']['description'] == 'First (:thing) number to add'
   assert tool['function']['parameters']['properties']['b']['description'] == 'Second number to add'
+
+
+def test_examples_do_not_overwrite_tool_arguments():
+  def search(query: str, examples: int):
+    """Search the index.
+
+    Args:
+        query: Text to search for.
+        examples:
+            Number of matching examples.
+
+    Examples:
+        query: weather
+        examples: 3
+    """
+
+  tool = convert_function_to_tool(search).model_dump()
+  properties = tool['function']['parameters']['properties']
+  assert properties['query']['description'] == 'Text to search for.'
+  assert properties['examples']['description'] == 'Number of matching examples.'

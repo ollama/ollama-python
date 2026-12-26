@@ -16,10 +16,15 @@ def _parse_docstring(doc_string: Union[str, None]) -> dict[str, str]:
     return parsed_docstring
 
   key = str(hash(doc_string))
+  args_indent = 0
   for line in doc_string.splitlines():
+    indent = len(line) - len(line.lstrip())
     lowered_line = line.lower().strip()
     if lowered_line.startswith('args:'):
       key = 'args'
+      args_indent = indent
+    elif key == 'args' and indent <= args_indent and lowered_line in ('example:', 'examples:'):
+      break
     elif lowered_line.startswith(('returns:', 'yields:', 'raises:')):
       key = '_'
 
@@ -48,7 +53,7 @@ def _parse_docstring(doc_string: Union[str, None]) -> dict[str, str]:
       parsed_docstring[last_key] = arg_description
 
     elif last_key and line:
-      parsed_docstring[last_key] += ' ' + line
+      parsed_docstring[last_key] = f'{parsed_docstring[last_key]} {line}'.lstrip()
 
   return parsed_docstring
 
