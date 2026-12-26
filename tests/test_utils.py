@@ -274,3 +274,25 @@ def test_function_with_parameter_named_args():
   assert tool['function']['description'] == 'Run a shell command.'
   assert tool['function']['parameters']['properties']['command']['description'] == 'The executable to run'
   assert tool['function']['parameters']['properties']['args']['description'] == ''
+
+
+def test_function_with_documented_parameter_named_like_a_section():
+  def run_command(command: str, args: list, returns: str) -> str:
+    """
+    Run a shell command.
+
+    Args:
+      command: The executable to run
+      args: Arguments to pass
+        to the executable
+      returns: The output format
+
+    Returns:
+      args: The arguments that were used
+    """
+
+  tool = convert_function_to_tool(run_command).model_dump()
+  assert tool['function']['description'] == 'Run a shell command.'
+  assert tool['function']['parameters']['properties']['command']['description'] == 'The executable to run'
+  assert tool['function']['parameters']['properties']['args']['description'] == 'Arguments to pass to the executable'
+  assert tool['function']['parameters']['properties']['returns']['description'] == 'The output format'

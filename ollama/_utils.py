@@ -18,12 +18,18 @@ def _parse_docstring(doc_string: Union[str, None]) -> dict[str, str]:
   key = str(hash(doc_string))
   # Keep section text out of parsed_docstring so it cannot collide with a parameter named `args` or `_`
   args_lines = []
+  section_indent = None
   for line in doc_string.splitlines():
     lowered_line = line.lower().strip()
-    if lowered_line.startswith('args:'):
+    indent = len(line) - len(line.lstrip())
+    # A line indented deeper than the current section header is section content, such as a parameter named `args`
+    can_be_header = section_indent is None or indent <= section_indent
+    if can_be_header and key != 'args' and lowered_line.startswith('args:'):
       key = 'args'
-    elif lowered_line.startswith(('returns:', 'yields:', 'raises:')):
+      section_indent = indent
+    elif can_be_header and lowered_line.startswith(('returns:', 'yields:', 'raises:')):
       key = '_'
+      section_indent = indent
 
     elif key == 'args':
       args_lines.append(line)
