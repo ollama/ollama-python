@@ -18,6 +18,17 @@ def test_supported_field_reports_nothing(latest):
   assert response_update.drift_report(latest) == ''
 
 
+def test_const_reports_the_same_type_change_as_a_single_value_enum(latest):
+  for case in ('generate', 'generate stream'):
+    response_schema(latest, case)['properties']['done'] = {'enum': [0]}
+  expected = response_update.drift_report(latest)
+  assert expected.count('expected 0, got False') == 2
+
+  for case in ('generate', 'generate stream'):
+    response_schema(latest, case)['properties']['done'] = {'const': 0}
+  assert response_update.drift_report(latest) == expected
+
+
 def test_missing_counter_is_reported_for_both_generate_responses(latest):
   for case in ('generate', 'generate stream'):
     response_schema(latest, case)['properties']['draft_eval_count'] = {'type': 'integer', 'description': 'Draft tokens evaluated'}

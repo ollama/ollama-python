@@ -81,6 +81,9 @@ def response_field_samples(spec, schema, path=(), seed=None):
   if schema is True:
     yield path, seed, seed
     return
+  if 'const' in schema:
+    yield path, schema['const'], schema['const']
+    return
   if {'allOf', 'prefixItems', 'patternProperties'} & schema.keys() or isinstance(schema.get('additionalProperties'), dict):
     yield path, None, UNSUPPORTED
     return
