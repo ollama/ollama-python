@@ -902,6 +902,7 @@ def test_client_create_with_parameters_roundtrip(httpserver: HTTPServer):
       'messages': [{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
       'renderer': 'gemma4',
       'parser': 'gemma4',
+      'requires': '0.40.0',
       'capabilities': ['completion', 'tools'],
       'stream': False,
     },
@@ -922,6 +923,7 @@ def test_client_create_with_parameters_roundtrip(httpserver: HTTPServer):
       messages=[{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
       renderer='gemma4',
       parser='gemma4',
+      requires='0.40.0',
       capabilities=['completion', 'tools'],
       stream=False,
     )
@@ -1287,6 +1289,7 @@ async def test_async_client_create_with_parameters_roundtrip(httpserver: HTTPSer
       'messages': [{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
       'renderer': 'gemma4',
       'parser': 'gemma4',
+      'requires': '0.40.0',
       'capabilities': ['completion', 'tools'],
       'stream': False,
     },
@@ -1307,6 +1310,7 @@ async def test_async_client_create_with_parameters_roundtrip(httpserver: HTTPSer
       messages=[{'role': 'user', 'content': 'Hello there!'}, {'role': 'assistant', 'content': 'Hello there yourself!'}],
       renderer='gemma4',
       parser='gemma4',
+      requires='0.40.0',
       capabilities=['completion', 'tools'],
       stream=False,
     )
