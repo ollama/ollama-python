@@ -255,6 +255,26 @@ ollama.embed(model='gemma4', input=['The sky is blue because of rayleigh scatter
 ollama.ps()
 ```
 
+### Web search
+
+Web search and web fetch both require an [Ollama API key](https://ollama.com/settings/keys).
+Set `OLLAMA_API_KEY` before importing `ollama`.
+
+```python
+ollama.web_search(query='What is Ollama?')
+```
+
+Returns a `WebSearchResponse` with a `results` sequence. Use `max_results` to limit the number of results (default 3).
+
+### Web fetch
+
+```python
+ollama.web_fetch(url='https://ollama.com')
+```
+
+Returns a `WebFetchResponse` with optional `title`, `content`, and `links` fields.
+See [the web search example](examples/web-search.py) for how to use both methods together.
+
 ### System One
 
 ```python
