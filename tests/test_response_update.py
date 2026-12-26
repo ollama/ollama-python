@@ -18,6 +18,28 @@ def test_supported_field_reports_nothing(latest):
   assert response_update.drift_report(latest) == ''
 
 
+def test_recursive_schema_does_not_hide_sibling_fields(latest):
+  ref = {'$ref': '#/components/schemas/Node'}
+  node = {'type': 'object', 'properties': {'children': {'type': 'array', 'items': ref}, 'label': {'type': 'string'}}}
+  latest['components'] = {'schemas': {'Node': node}}
+  props = response_schema(latest, 'generate')['properties']
+  props.update(left=ref, right=ref, token_count={'type': 'integer'})
+
+  report = response_update.drift_report(latest)
+  for name in ('left', 'right'):
+    assert f'`{name}.children[]` — `add a response sample for this schema`' in report
+    assert f'`{name}.label` — `missing`' in report
+  assert '`token_count` — `missing`' in report
+
+
+def test_circular_aliases_are_reported_as_unsupported(latest):
+  first = {'$ref': '#/components/schemas/First'}
+  second = {'$ref': '#/components/schemas/Second'}
+  latest['components'] = {'schemas': {'First': second, 'Second': first}}
+  response_schema(latest, 'generate')['properties']['metadata'] = first
+  assert '`metadata` — `add a response sample for this schema`' in response_update.drift_report(latest)
+
+
 def test_missing_counter_is_reported_for_both_generate_responses(latest):
   for case in ('generate', 'generate stream'):
     response_schema(latest, case)['properties']['draft_eval_count'] = {'type': 'integer', 'description': 'Draft tokens evaluated'}
