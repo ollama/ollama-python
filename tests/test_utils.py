@@ -274,3 +274,11 @@ def test_function_with_nullable_annotated_default():
   tool = convert_function_to_tool(mixed).model_dump()
   assert tool['function']['parameters']['required'] == ['country']
   assert tool['function']['parameters']['properties']['city']['type'] == 'string'
+
+  def nullable_first(count: Optional[int], city: Annotated[Optional[str], Field(default=None)] = None):
+    pass
+
+  tool = convert_function_to_tool(nullable_first).model_dump()
+  assert not tool['function']['parameters']['required']
+  assert tool['function']['parameters']['properties']['count']['type'] == 'integer'
+  assert tool['function']['parameters']['properties']['city']['type'] == 'string'
