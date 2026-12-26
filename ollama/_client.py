@@ -668,7 +668,7 @@ class Client(BaseClient):
     digest = f'sha256:{sha256sum.hexdigest()}'
 
     with open(path, 'rb') as r:
-      self._request_raw('POST', f'/api/blobs/{digest}', content=r)
+      self._request_raw('POST', f'/api/blobs/{digest}', headers={'Content-Type': 'application/octet-stream'}, content=r)
 
     return digest
 
@@ -1354,7 +1354,7 @@ class AsyncClient(BaseClient):
             break
           yield chunk
 
-    await self._request_raw('POST', f'/api/blobs/{digest}', content=upload_bytes())
+    await self._request_raw('POST', f'/api/blobs/{digest}', headers={'Content-Type': 'application/octet-stream'}, content=upload_bytes())
 
     return digest
 
