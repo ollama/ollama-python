@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from httpx import ConnectError, MockTransport
 from httpx import Response as httpxResponse
 from pydantic import BaseModel
 from pytest_httpserver import HTTPServer, URIPattern
@@ -1432,8 +1433,12 @@ def test_tool_validation():
   assert tools[0].function.name == 'test'
 
 
+def _refuse_connection(request):
+  raise ConnectError('Connection refused', request=request)
+
+
 def test_client_connection_error():
-  client = Client('http://localhost:1234')
+  client = Client(transport=MockTransport(_refuse_connection))
 
   with pytest.raises(ConnectionError, match=CONNECTION_ERROR_MESSAGE):
     client.chat('model', messages=[{'role': 'user', 'content': 'prompt'}])
@@ -1446,7 +1451,7 @@ def test_client_connection_error():
 
 
 async def test_async_client_connection_error():
-  client = AsyncClient('http://localhost:1234')
+  client = AsyncClient(transport=MockTransport(_refuse_connection))
   with pytest.raises(ConnectionError) as exc_info:
     await client.chat('model', messages=[{'role': 'user', 'content': 'prompt'}])
   assert str(exc_info.value) == 'Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download'
