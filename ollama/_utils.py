@@ -54,10 +54,15 @@ def _parse_docstring(doc_string: Union[str, None]) -> dict[str, str]:
 
 
 def convert_function_to_tool(func: Callable) -> Tool:
-  doc_string_hash = str(hash(inspect.getdoc(func)))
-  parsed_docstring = _parse_docstring(inspect.getdoc(func))
+  name = getattr(func, '__name__', None)
+  doc = inspect.getdoc(func)
+  if name is None:
+    name = type(func).__name__
+    doc = inspect.getdoc(func.__call__) or doc
+  doc_string_hash = str(hash(doc))
+  parsed_docstring = _parse_docstring(doc)
   schema = type(
-    func.__name__,
+    name,
     (pydantic.BaseModel,),
     {
       '__annotations__': {k: v.annotation if v.annotation != inspect._empty else str for k, v in inspect.signature(func).parameters.items()},
@@ -81,7 +86,7 @@ def convert_function_to_tool(func: Callable) -> Tool:
   tool = Tool(
     type='function',
     function=Tool.Function(
-      name=func.__name__,
+      name=name,
       description=schema.get('description', ''),
       parameters=Tool.Function.Parameters(**schema),
     ),

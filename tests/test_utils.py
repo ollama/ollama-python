@@ -256,3 +256,37 @@ def test_function_with_parentheses():
   tool = convert_function_to_tool(func_with_parentheses_and_args).model_dump()
   assert tool['function']['parameters']['properties']['a']['description'] == 'First (:thing) number to add'
   assert tool['function']['parameters']['properties']['b']['description'] == 'Second number to add'
+
+
+def test_callable_instance_tool():
+  class Lookup:
+    def __init__(self, prefix: str):
+      self.prefix = prefix
+
+    def __call__(self, item: int) -> str:
+      """Look up an item.
+
+      Args:
+        item: Item number.
+      """
+      return f'{self.prefix}{item}'
+
+  function = convert_function_to_tool(Lookup('sku-')).model_dump(exclude_none=True)['function']
+  assert function['name'] == 'Lookup'
+  assert function['description'] == 'Look up an item.'
+  assert function['parameters']['required'] == ['item']
+  assert function['parameters']['properties'] == {'item': {'type': 'integer', 'description': 'Item number.'}}
+
+
+def test_callable_instance_with_explicit_metadata():
+  class Lookup:
+    """Look up an item by name."""
+
+    __name__ = 'lookup_name'
+
+    def __call__(self, name: str) -> str:
+      return name
+
+  function = convert_function_to_tool(Lookup()).model_dump(exclude_none=True)['function']
+  assert function['name'] == 'lookup_name'
+  assert function['description'] == 'Look up an item by name.'
