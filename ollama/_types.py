@@ -518,6 +518,8 @@ class PushRequest(BaseStreamableRequest):
 
 
 class CreateRequest(BaseStreamableRequest):
+  model_config = ConfigDict(populate_by_name=True)
+
   @model_serializer(mode='wrap')
   def serialize_model(self, nxt):
     output = nxt(self)
@@ -529,7 +531,7 @@ class CreateRequest(BaseStreamableRequest):
   Request to create a new model.
   """
   quantize: Optional[str] = None
-  from_: Optional[str] = None
+  from_: Optional[str] = Field(None, alias='from')
   files: Optional[Dict[str, str]] = None
   adapters: Optional[Dict[str, str]] = None
   template: Optional[str] = None
