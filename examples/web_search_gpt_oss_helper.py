@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Protocol, Tuple
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 from ollama import Client
 
@@ -148,7 +148,7 @@ class Browser:
           wrapped.append(curr)
     return wrapped
 
-  def _process_markdown_links(self, text: str) -> Tuple[str, Dict[int, str]]:
+  def _process_markdown_links(self, text: str, base_url: str) -> Tuple[str, Dict[int, str]]:
     links: Dict[int, str] = {}
     link_id = 0
 
@@ -161,7 +161,7 @@ class Browser:
     def _repl(m: re.Match) -> str:
       nonlocal link_id
       link_text = m.group(1).strip()
-      link_url = m.group(2).strip()
+      link_url = urljoin(base_url, m.group(2).strip())
       domain = _safe_domain(link_url)
       formatted = f'【{link_id}†{link_text}†{domain}】'
       links[link_id] = link_url
@@ -259,7 +259,7 @@ class Browser:
 
     if full_text:
       raw = f'URL: {result.url}\n{full_text}'
-      processed, links = self._process_markdown_links(raw)
+      processed, links = self._process_markdown_links(raw, page.url)
       page.text = processed
       page.links = links
     else:
@@ -293,7 +293,7 @@ class Browser:
     else:
       page.text = f'URL: {page.url}\n{page.text}'
 
-    processed, links = self._process_markdown_links(page.text)
+    processed, links = self._process_markdown_links(page.text, page.url)
     page.text = processed
     page.links = links
     page.lines = self._wrap_lines(page.text, 80)
