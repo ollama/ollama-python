@@ -81,6 +81,8 @@ def test_create_request_serialization():
 
   serialized = request.model_dump()
   assert serialized['from'] == 'base-model'
+  assert CreateRequest.model_validate(serialized).from_ == 'base-model'
+  assert CreateRequest.model_validate_json(request.model_dump_json()).from_ == 'base-model'
   assert 'from_' not in serialized
   assert serialized['quantize'] == 'q4_0'
   assert serialized['files'] == {'file1': 'content1'}
