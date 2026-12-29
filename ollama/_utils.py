@@ -3,7 +3,7 @@ from __future__ import annotations
 import inspect
 import re
 from collections import defaultdict
-from typing import Callable, Union
+from typing import Annotated, Callable, Union
 
 import pydantic
 
@@ -56,12 +56,19 @@ def _parse_docstring(doc_string: Union[str, None]) -> dict[str, str]:
 def convert_function_to_tool(func: Callable) -> Tool:
   doc_string_hash = str(hash(inspect.getdoc(func)))
   parsed_docstring = _parse_docstring(inspect.getdoc(func))
+  signature = inspect.signature(func)
+  annotations = {}
+  for name, param in signature.parameters.items():
+    annotation = param.annotation if param.annotation != inspect.Parameter.empty else str
+    # func(**arguments) needs Python parameter names. Nested models keep their own aliases.
+    annotations[name] = Annotated[annotation, pydantic.Field(validation_alias=name)]
+
   schema = type(
     func.__name__,
     (pydantic.BaseModel,),
     {
-      '__annotations__': {k: v.annotation if v.annotation != inspect._empty else str for k, v in inspect.signature(func).parameters.items()},
-      '__signature__': inspect.signature(func),
+      '__annotations__': annotations,
+      '__signature__': signature,
       '__doc__': parsed_docstring[doc_string_hash],
     },
   ).model_json_schema()
