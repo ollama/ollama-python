@@ -60,6 +60,25 @@ async def test_async_client_incomplete_stream(httpserver: HTTPServer, incomplete
     await response.__anext__()
 
 
+@pytest.mark.parametrize(
+  ('status', 'body', 'message'),
+  [
+    (502, '', 'Bad Gateway'),
+    (503, ' \r\n', 'Service Unavailable'),
+    (599, '', 'Empty response body'),
+    (502, 'upstream unavailable', 'upstream unavailable'),
+    (502, '{"error":"model unavailable"}', 'model unavailable'),
+  ],
+)
+def test_client_http_error_message(httpserver: HTTPServer, status, body, message):
+  httpserver.expect_ordered_request('/api/chat', method='POST').respond_with_data(body, status=status)
+  with pytest.raises(ResponseError) as exc:
+    Client(httpserver.url_for('/')).chat('dummy')
+  assert exc.value.error == message
+  assert exc.value.status_code == status
+  assert str(exc.value) == f'{message} (status code: {status})'
+
+
 def test_client_show_verbose(httpserver: HTTPServer):
   tensor = {'name': 'token_embd.weight', 'type': 'F16', 'shape': [4, 8]}
   httpserver.expect_ordered_request('/api/show', method='POST', json={'model': 'dummy', 'verbose': True}).respond_with_json({'model_info': {}, 'tensors': [tensor]})

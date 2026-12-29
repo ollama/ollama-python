@@ -2,6 +2,7 @@ import contextlib
 import json
 from base64 import b64decode, b64encode
 from datetime import datetime
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
@@ -766,10 +767,14 @@ class ResponseError(Exception):
   """
 
   def __init__(self, error: str, status_code: int = -1):
-    # try to parse content as JSON and extract 'error'
-    # fallback to raw content if JSON parsing fails
-    with contextlib.suppress(json.JSONDecodeError):
-      error = json.loads(error).get('error', error)
+    if status_code != -1 and not error.strip():
+      try:
+        error = HTTPStatus(status_code).phrase
+      except ValueError:
+        error = 'Empty response body'
+    else:
+      with contextlib.suppress(json.JSONDecodeError):
+        error = json.loads(error).get('error', error)
 
     super().__init__(error)
     self.error = error
