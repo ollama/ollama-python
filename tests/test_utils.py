@@ -1,6 +1,8 @@
 import json
 import sys
-from typing import Dict, List, Mapping, Sequence, Set, Tuple, Union
+from typing import Annotated, Dict, List, Mapping, Sequence, Set, Tuple, Union
+
+from pydantic import BaseModel, Field
 
 from ollama._utils import convert_function_to_tool
 
@@ -26,6 +28,33 @@ def test_function_to_tool_conversion():
   assert tool['function']['parameters']['properties']['x']['type'] == 'integer'
   assert tool['function']['parameters']['properties']['x']['description'] == 'The first number'
   assert tool['function']['parameters']['required'] == ['x']
+
+
+def test_tool_arguments_match_callable_with_aliased_field():
+  def weather(city_name: Annotated[str, Field(alias='cityName')]) -> str:
+    """Get the weather.
+
+    Args:
+        city_name: City to look up.
+    """
+    return city_name
+
+  parameters = convert_function_to_tool(weather).model_dump()['function']['parameters']
+  assert parameters['required'] == ['city_name']
+  assert parameters['properties']['city_name']['description'] == 'City to look up.'
+  assert weather(**dict.fromkeys(parameters['properties'], 'Paris')) == 'Paris'
+
+
+def test_tool_preserves_nested_model_aliases():
+  class Address(BaseModel):
+    zip_code: str = Field(alias='zipCode')
+
+  def deliver(address: Address): ...
+
+  parameters = convert_function_to_tool(deliver).model_dump()['function']['parameters']
+  address = parameters['defs']['Address']
+  assert address['required'] == ['zipCode']
+  assert 'zipCode' in address['properties']
 
 
 def test_function_with_no_args():
