@@ -6,6 +6,7 @@ from collections import defaultdict
 from typing import Callable, Union
 
 import pydantic
+from typing_extensions import TypedDict
 
 from ollama._types import Tool
 
@@ -56,15 +57,12 @@ def _parse_docstring(doc_string: Union[str, None]) -> dict[str, str]:
 def convert_function_to_tool(func: Callable) -> Tool:
   doc_string_hash = str(hash(inspect.getdoc(func)))
   parsed_docstring = _parse_docstring(inspect.getdoc(func))
-  schema = type(
+  # Tool arguments are keyword names, including names reserved by BaseModel such as _id and model_config.
+  arguments = TypedDict(
     func.__name__,
-    (pydantic.BaseModel,),
-    {
-      '__annotations__': {k: v.annotation if v.annotation != inspect._empty else str for k, v in inspect.signature(func).parameters.items()},
-      '__signature__': inspect.signature(func),
-      '__doc__': parsed_docstring[doc_string_hash],
-    },
-  ).model_json_schema()
+    {k: v.annotation if v.annotation != inspect.Parameter.empty else str for k, v in inspect.signature(func).parameters.items()},
+  )
+  schema = pydantic.TypeAdapter(arguments).json_schema()
 
   for k, v in schema.get('properties', {}).items():
     # If type is missing, the default is string
@@ -82,7 +80,7 @@ def convert_function_to_tool(func: Callable) -> Tool:
     type='function',
     function=Tool.Function(
       name=func.__name__,
-      description=schema.get('description', ''),
+      description=parsed_docstring[doc_string_hash].strip(),
       parameters=Tool.Function.Parameters(**schema),
     ),
   )
