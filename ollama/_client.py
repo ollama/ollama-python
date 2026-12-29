@@ -715,6 +715,10 @@ class Client(BaseClient):
       ).model_dump(exclude_none=True),
     )
 
+  def stop(self, model: str) -> GenerateResponse:
+    """Unload a model from memory without deleting it from disk."""
+    return self.generate(model=model, keep_alive=0)
+
   def ps(self) -> ProcessResponse:
     return self._request(
       ProcessResponse,
@@ -1400,6 +1404,10 @@ class AsyncClient(BaseClient):
         verbose=verbose,
       ).model_dump(exclude_none=True),
     )
+
+  async def stop(self, model: str) -> GenerateResponse:
+    """Unload a model from memory without deleting it from disk."""
+    return await self.generate(model=model, keep_alive=0)
 
   async def ps(self) -> ProcessResponse:
     return await self._request(

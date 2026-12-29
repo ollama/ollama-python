@@ -255,6 +255,14 @@ ollama.embed(model='gemma4', input=['The sky is blue because of rayleigh scatter
 ollama.ps()
 ```
 
+### Stop
+
+Unload a model from memory without deleting it from disk, like `ollama stop`.
+
+```python
+ollama.stop('gemma4')
+```
+
 ### System One
 
 ```python
