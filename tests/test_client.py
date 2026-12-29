@@ -965,6 +965,37 @@ def test_client_create_blob_exists(httpserver: HTTPServer):
     assert response == 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
 
+@pytest.fixture
+def unload_model(httpserver: HTTPServer):
+  httpserver.expect_oneshot_request(
+    '/api/generate',
+    method='POST',
+    json={'model': 'dummy', 'keep_alive': 0, 'stream': False},
+  ).respond_with_json({'model': 'dummy', 'done': True, 'done_reason': 'unload', 'response': ''})
+  return httpserver.url_for('/')
+
+
+def test_client_stop(unload_model):
+  with Client(unload_model) as client:
+    result = client.stop('dummy')
+  assert result.done is True
+  assert result.done_reason == 'unload'
+
+
+async def test_async_client_stop(unload_model):
+  async with AsyncClient(unload_model) as client:
+    result = await client.stop('dummy')
+  assert result.done is True
+  assert result.done_reason == 'unload'
+
+
+def test_client_stop_missing_model(httpserver: HTTPServer):
+  httpserver.expect_oneshot_request('/api/generate', method='POST').respond_with_json({'error': 'model not found'}, status=404)
+  with Client(httpserver.url_for('/')) as client, pytest.raises(ResponseError, match='model not found') as error:
+    client.stop('missing')
+  assert error.value.status_code == 404
+
+
 def test_client_delete(httpserver: HTTPServer):
   httpserver.expect_ordered_request(PrefixPattern('/api/delete'), method='DELETE').respond_with_response(Response(status=200))
   client = Client(httpserver.url_for('/api/delete'))
