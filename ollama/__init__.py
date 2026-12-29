@@ -1,5 +1,6 @@
 from ollama._client import AsyncClient, Client
 from ollama._types import (
+  BalanceResponse,
   ChatResponse,
   EmbeddingsResponse,
   EmbedResponse,
@@ -33,6 +34,7 @@ from ollama._types import (
 
 __all__ = [
   'AsyncClient',
+  'BalanceResponse',
   'ChatResponse',
   'Client',
   'EmbedResponse',
@@ -79,6 +81,7 @@ list = _client.list
 copy = _client.copy
 show = _client.show
 ps = _client.ps
+balance = _client.balance
 web_search = _client.web_search
 web_fetch = _client.web_fetch
 systemone = _client.systemone

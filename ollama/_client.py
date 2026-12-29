@@ -43,6 +43,7 @@ except metadata.PackageNotFoundError:
 import httpx
 
 from ollama._types import (
+  BalanceResponse,
   ChatRequest,
   ChatResponse,
   CopyRequest,
@@ -122,6 +123,11 @@ class BaseClient(contextlib.AbstractContextManager, contextlib.AbstractAsyncCont
       headers=headers,
       **kwargs,
     )
+
+  def _require_bearer_token(self, operation: str) -> None:
+    scheme, _, token = self._client.headers.get('authorization', '').partition(' ')
+    if scheme.lower() != 'bearer' or not token.strip():
+      raise ValueError(f'Authorization header with Bearer token is required for {operation}')
 
   def __exit__(self, exc_type, exc_val, exc_tb):
     self.close()
@@ -722,6 +728,11 @@ class Client(BaseClient):
       '/api/ps',
     )
 
+  def balance(self) -> BalanceResponse:
+    """Get included and purchased credits from ollama.com using a bearer token."""
+    self._require_bearer_token('balance')
+    return self._request(BalanceResponse, 'GET', 'https://ollama.com/api/balance')
+
   def web_search(self, query: str, max_results: int = 3) -> WebSearchResponse:
     """
     Performs a web search
@@ -846,6 +857,11 @@ class AsyncClient(BaseClient):
       return inner()
 
     return cls(**(await self._request_raw(*args, **kwargs)).json())
+
+  async def balance(self) -> BalanceResponse:
+    """Get included and purchased credits from ollama.com using a bearer token."""
+    self._require_bearer_token('balance')
+    return await self._request(BalanceResponse, 'GET', 'https://ollama.com/api/balance')
 
   async def web_search(self, query: str, max_results: int = 3) -> WebSearchResponse:
     """
