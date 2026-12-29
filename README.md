@@ -183,6 +183,36 @@ asyncio.run(chat())
 
 The Ollama Python library's API is designed around the [Ollama REST API](https://github.com/ollama/ollama/blob/main/docs/api.md)
 
+### Web search
+
+Search the web through the Ollama cloud API. Set `OLLAMA_API_KEY` or pass an
+`Authorization` header when creating the client. `max_results` defaults to 3.
+
+```python
+from ollama import Client
+
+client = Client(host='https://ollama.com')
+response = client.web_search(query='latest Ollama release', max_results=3)
+for result in response.results:
+  print(result.title, result.url)
+```
+
+### Web fetch
+
+Fetch and extract the content of a web page through the Ollama cloud API. It
+uses the same API key configuration as web search.
+
+```python
+from ollama import Client
+
+client = Client(host='https://ollama.com')
+response = client.web_fetch(url='https://ollama.com/blog')
+print(response.title)
+print(response.content)
+```
+
+See the complete tool-calling example in [examples/web-search.py](examples/web-search.py).
+
 ### Chat
 
 ```python
