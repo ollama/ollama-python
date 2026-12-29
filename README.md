@@ -126,6 +126,22 @@ for part in client.chat('gpt-oss:120b', messages=messages, stream=True):
   print(part.message.content, end='', flush=True)
 ```
 
+### Check your cloud balance
+
+With `OLLAMA_API_KEY` set, `ollama.balance()` retrieves your [remaining credits](https://docs.ollama.com/api/balance) directly from `ollama.com`. Legacy plans report session and weekly limits as percentages.
+
+```python
+import ollama
+
+balance = ollama.balance()
+print('Purchased credits (USD)', balance.purchased.balance_usd)
+if isinstance(balance.included, ollama.BalanceResponse.Included):
+  print('Included credits (USD)', balance.included.balance_usd)
+else:
+  print('Session remaining (%)', balance.included.session.remaining_percent)
+  print('Weekly remaining (%)', balance.included.weekly.remaining_percent)
+```
+
 ## Custom client
 A custom client can be created by instantiating `Client` or `AsyncClient` from `ollama`.
 

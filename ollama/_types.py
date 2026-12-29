@@ -652,6 +652,35 @@ class ProcessResponse(SubscriptableBaseModel):
   models: Sequence[Model]
 
 
+class BalanceResponse(SubscriptableBaseModel):
+  """Included and purchased credits for an Ollama Cloud account."""
+
+  class Included(SubscriptableBaseModel):
+    class Period(SubscriptableBaseModel):
+      model_config = ConfigDict(populate_by_name=True)
+
+      from_: datetime = Field(alias='from')
+      until: datetime
+
+    balance_usd: float
+    allowance_usd: float
+    period: Period
+
+  class LegacyIncluded(SubscriptableBaseModel):
+    class Limit(SubscriptableBaseModel):
+      remaining_percent: float
+      resets_at: datetime
+
+    session: Limit
+    weekly: Limit
+
+  class Purchased(SubscriptableBaseModel):
+    balance_usd: float
+
+  included: Union[Included, LegacyIncluded]
+  purchased: Purchased
+
+
 class WebSearchRequest(SubscriptableBaseModel):
   query: str
   max_results: Optional[int] = None
