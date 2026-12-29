@@ -28,6 +28,30 @@ def test_function_to_tool_conversion():
   assert tool['function']['parameters']['required'] == ['x']
 
 
+def test_tool_keeps_leading_underscore_parameters():
+  def lookup(_id: str, _index: int):
+    """Look up a document.
+
+    Args:
+      _id: Document identifier
+      _index: Index number
+    """
+
+  params = convert_function_to_tool(lookup).function.parameters
+  assert params.required == ['_id', '_index']
+  assert params.properties['_id'].description == 'Document identifier'
+  assert params.properties['_index'].type == 'integer'
+
+
+def test_tool_accepts_parameter_named_model_config():
+  def predict(model_config: dict, prompt: str):
+    pass
+
+  params = convert_function_to_tool(predict).function.parameters
+  assert params.required == ['model_config', 'prompt']
+  assert params.properties['model_config'].type == 'object'
+
+
 def test_function_with_no_args():
   def simple_func():
     """
