@@ -504,6 +504,9 @@ class PullRequest(BaseStreamableRequest):
   Request to pull the model.
   """
 
+  runner: Optional[str] = None
+  'Select the model variant for this runner.'
+
   insecure: Optional[bool] = None
   'Allow insecure (HTTP) connections.'
 

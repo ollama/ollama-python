@@ -491,6 +491,7 @@ class Client(BaseClient):
     self,
     model: str,
     *,
+    runner: Optional[str] = None,
     insecure: bool = False,
     stream: Literal[False] = False,
   ) -> ProgressResponse: ...
@@ -500,6 +501,7 @@ class Client(BaseClient):
     self,
     model: str,
     *,
+    runner: Optional[str] = None,
     insecure: bool = False,
     stream: Literal[True] = True,
   ) -> Iterator[ProgressResponse]: ...
@@ -508,10 +510,13 @@ class Client(BaseClient):
     self,
     model: str,
     *,
+    runner: Optional[str] = None,
     insecure: bool = False,
     stream: bool = False,
   ) -> Union[ProgressResponse, Iterator[ProgressResponse]]:
     """
+    Pull a model, optionally selecting a variant for a specific `runner`.
+
     Raises `ResponseError` if the request could not be fulfilled.
 
     Returns `ProgressResponse` if `stream` is `False`, otherwise returns a `ProgressResponse` generator.
@@ -522,6 +527,7 @@ class Client(BaseClient):
       '/api/pull',
       json=PullRequest(
         model=model,
+        runner=runner,
         insecure=insecure,
         stream=stream,
       ).model_dump(exclude_none=True),
@@ -1169,6 +1175,7 @@ class AsyncClient(BaseClient):
     self,
     model: str,
     *,
+    runner: Optional[str] = None,
     insecure: bool = False,
     stream: Literal[False] = False,
   ) -> ProgressResponse: ...
@@ -1178,6 +1185,7 @@ class AsyncClient(BaseClient):
     self,
     model: str,
     *,
+    runner: Optional[str] = None,
     insecure: bool = False,
     stream: Literal[True] = True,
   ) -> AsyncIterator[ProgressResponse]: ...
@@ -1186,10 +1194,13 @@ class AsyncClient(BaseClient):
     self,
     model: str,
     *,
+    runner: Optional[str] = None,
     insecure: bool = False,
     stream: bool = False,
   ) -> Union[ProgressResponse, AsyncIterator[ProgressResponse]]:
     """
+    Pull a model, optionally selecting a variant for a specific `runner`.
+
     Raises `ResponseError` if the request could not be fulfilled.
 
     Returns `ProgressResponse` if `stream` is `False`, otherwise returns a `ProgressResponse` generator.
@@ -1200,6 +1211,7 @@ class AsyncClient(BaseClient):
       '/api/pull',
       json=PullRequest(
         model=model,
+        runner=runner,
         insecure=insecure,
         stream=stream,
       ).model_dump(exclude_none=True),
