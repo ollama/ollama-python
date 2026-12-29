@@ -256,3 +256,17 @@ def test_function_with_parentheses():
   tool = convert_function_to_tool(func_with_parentheses_and_args).model_dump()
   assert tool['function']['parameters']['properties']['a']['description'] == 'First (:thing) number to add'
   assert tool['function']['parameters']['properties']['b']['description'] == 'Second number to add'
+
+
+def test_nullable_annotated_defaults_are_not_required():
+  from typing import Annotated, Optional
+  from pydantic import Field
+
+  def lookup(city: Annotated[Optional[str], Field(default=None)] = None):
+    pass
+
+  def weather(country: str, city: Annotated[Optional[str], Field(default=None)] = None):
+    pass
+
+  assert convert_function_to_tool(lookup).function.parameters.required is None
+  assert convert_function_to_tool(weather).function.parameters.required == ['country']
