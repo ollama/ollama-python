@@ -231,6 +231,8 @@ ollama.delete('gemma4')
 ollama.pull('gemma4')
 ```
 
+If a model offers multiple variants, use `ollama.pull(model, runner='mlx')` to download the MLX variant. Omit `runner` to let the server choose.
+
 ### Push
 
 ```python

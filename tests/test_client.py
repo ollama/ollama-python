@@ -787,6 +787,22 @@ def test_client_pull(httpserver: HTTPServer):
   assert response['status'] == 'success'
 
 
+@pytest.mark.parametrize('stream', [False, True])
+def test_client_pull_runner(httpserver: HTTPServer, stream: bool):
+  httpserver.expect_ordered_request(
+    '/api/pull',
+    method='POST',
+    json={'model': 'dummy', 'runner': 'mlx', 'insecure': False, 'stream': stream},
+  ).respond_with_data('{"status":"success"}\n', content_type='application/x-ndjson' if stream else 'application/json')
+
+  client = Client(httpserver.url_for('/'))
+  response = client.pull('dummy', runner='mlx', stream=stream)
+  if stream:
+    assert [part.status for part in response] == ['success']
+  else:
+    assert response.status == 'success'
+
+
 def test_client_pull_stream(httpserver: HTTPServer):
   def stream_handler(_: Request):
     def generate():
@@ -1179,6 +1195,22 @@ async def test_async_client_pull(httpserver: HTTPServer):
   client = AsyncClient(httpserver.url_for('/'))
   response = await client.pull('dummy')
   assert response['status'] == 'success'
+
+
+@pytest.mark.parametrize('stream', [False, True])
+async def test_async_client_pull_runner(httpserver: HTTPServer, stream: bool):
+  httpserver.expect_ordered_request(
+    '/api/pull',
+    method='POST',
+    json={'model': 'dummy', 'runner': 'mlx', 'insecure': False, 'stream': stream},
+  ).respond_with_data('{"status":"success"}\n', content_type='application/x-ndjson' if stream else 'application/json')
+
+  client = AsyncClient(httpserver.url_for('/'))
+  response = await client.pull('dummy', runner='mlx', stream=stream)
+  if stream:
+    assert [part.status async for part in response] == ['success']
+  else:
+    assert response.status == 'success'
 
 
 async def test_async_client_pull_stream(httpserver: HTTPServer):
