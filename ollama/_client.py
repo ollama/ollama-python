@@ -456,7 +456,7 @@ class Client(BaseClient):
       '/api/embed',
       json=EmbedRequest(
         model=model,
-        input=input,
+        input=_normalize_embed_input(input),
         truncate=truncate,
         options=options,
         keep_alive=keep_alive,
@@ -1134,7 +1134,7 @@ class AsyncClient(BaseClient):
       '/api/embed',
       json=EmbedRequest(
         model=model,
-        input=input,
+        input=_normalize_embed_input(input),
         truncate=truncate,
         options=options,
         keep_alive=keep_alive,
@@ -1407,6 +1407,13 @@ class AsyncClient(BaseClient):
       'GET',
       '/api/ps',
     )
+
+
+def _normalize_embed_input(value: EmbedInput) -> EmbedInput:
+  # Pydantic preserves custom sequence types that the JSON encoder cannot handle.
+  if type(value) is list or isinstance(value, (str, bytes, bytearray, Mapping)):
+    return value
+  return list(value) if isinstance(value, Sequence) else value
 
 
 def _copy_image(image: Any) -> Image:

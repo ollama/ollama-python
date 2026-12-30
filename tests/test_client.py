@@ -4,6 +4,7 @@ import json
 import os
 import re
 import tempfile
+from collections import UserList, deque
 from pathlib import Path
 from typing import Any
 
@@ -92,6 +93,24 @@ async def test_async_client_embed_multimodal(httpserver: HTTPServer):
 
   response = await AsyncClient(httpserver.url_for('/')).embed('dummy', input=input_)
   assert response.embeddings == [[0.25]]
+
+
+@pytest.mark.parametrize('batch_type', [deque, UserList])
+def test_client_embed_sequence(httpserver: HTTPServer, batch_type):
+  batch = batch_type(['first', 'second'])
+  httpserver.expect_ordered_request('/api/embed', method='POST', json={'model': 'dummy', 'input': list(batch)}).respond_with_json({'embeddings': [[0.25], [0.5]]})
+
+  response = Client(httpserver.url_for('/')).embed('dummy', input=batch)
+  assert response.embeddings == [[0.25], [0.5]]
+
+
+@pytest.mark.parametrize('batch_type', [deque, UserList])
+async def test_async_client_embed_sequence(httpserver: HTTPServer, batch_type):
+  batch = batch_type(['first', {'text': 'second', 'image': PNG_BASE64}])
+  httpserver.expect_ordered_request('/api/embed', method='POST', json={'model': 'dummy', 'input': list(batch)}).respond_with_json({'embeddings': [[0.25], [0.5]]})
+
+  response = await AsyncClient(httpserver.url_for('/')).embed('dummy', input=batch)
+  assert response.embeddings == [[0.25], [0.5]]
 
 
 def test_client_chat(httpserver: HTTPServer):
