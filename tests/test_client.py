@@ -121,6 +121,32 @@ def test_client_chat(httpserver: HTTPServer):
   assert response['message']['content'] == "I don't know."
 
 
+def test_client_chat_tool_call_without_arguments(httpserver: HTTPServer):
+  def get_time():
+    return '10:30'
+
+  message = {'role': 'assistant', 'tool_calls': [{'function': {'name': 'get_time'}}]}
+  httpserver.expect_ordered_request('/api/chat', method='POST').respond_with_json({'message': message, 'done': True})
+
+  with Client(httpserver.url_for('/')) as client:
+    response = client.chat('dummy', messages=[{'role': 'user', 'content': 'What time is it?'}], tools=[get_time])
+  assert response.message.tool_calls is not None
+  assert get_time(**response.message.tool_calls[0].function.arguments) == '10:30'
+
+
+async def test_async_client_chat_history_without_tool_arguments(httpserver: HTTPServer):
+  messages = [
+    {'role': 'assistant', 'content': 'Checking.', 'tool_calls': [{'function': {'name': 'get_time'}}]},
+    {'role': 'tool', 'tool_name': 'get_time', 'content': '10:30'},
+  ]
+  httpserver.expect_request('/api/chat', method='POST').respond_with_json({'message': {'role': 'assistant', 'content': 'It is 10:30.'}, 'done': True})
+
+  async with AsyncClient(httpserver.url_for('/')) as client:
+    await client.chat('dummy', messages=messages)
+  request, _ = httpserver.log[0]
+  assert request.get_json()['messages'][0]['tool_calls'] == [{'function': {'name': 'get_time', 'arguments': {}}}]
+
+
 def test_client_chat_with_logprobs(httpserver: HTTPServer):
   httpserver.expect_ordered_request(
     '/api/chat',
