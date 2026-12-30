@@ -362,7 +362,7 @@ class Message(SubscriptableBaseModel):
       description: Optional[str] = None
       'Description of the called function.'
 
-      arguments: Mapping[str, Any]
+      arguments: Mapping[str, Any] = Field(default_factory=dict)
       'Arguments of the function.'
 
     function: Function
