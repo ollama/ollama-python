@@ -101,7 +101,6 @@ def test_client_chat(httpserver: HTTPServer):
     json={
       'model': 'dummy',
       'messages': [{'role': 'user', 'content': 'Why is the sky blue?'}],
-      'tools': [],
       'stream': False,
     },
   ).respond_with_json(
@@ -128,7 +127,6 @@ def test_client_chat_with_logprobs(httpserver: HTTPServer):
     json={
       'model': 'dummy',
       'messages': [{'role': 'user', 'content': 'Hi'}],
-      'tools': [],
       'stream': False,
       'logprobs': True,
       'top_logprobs': 3,
@@ -185,7 +183,6 @@ def test_client_chat_stream(httpserver: HTTPServer):
     json={
       'model': 'dummy',
       'messages': [{'role': 'user', 'content': 'Why is the sky blue?'}],
-      'tools': [],
       'stream': True,
     },
   ).respond_with_handler(stream_handler)
@@ -216,7 +213,6 @@ def test_client_chat_images(httpserver: HTTPServer, message_format: str, file_st
           'images': [PNG_BASE64],
         },
       ],
-      'tools': [],
       'stream': False,
     },
   ).respond_with_json(
@@ -254,7 +250,7 @@ def test_client_chat_images(httpserver: HTTPServer, message_format: str, file_st
 def test_client_chat_encodes_file_added_to_response_images(httpserver: HTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
   prompt = {'role': 'user', 'content': 'Show me an image.'}
   reply = {'role': 'assistant', 'content': 'Here it is.', 'images': [PNG_BASE64]}
-  request = {'model': 'dummy', 'tools': [], 'stream': False}
+  request = {'model': 'dummy', 'stream': False}
   image_path = tmp_path / 'upload.png'
   image_bytes = b'new image bytes'
   image_path.write_bytes(image_bytes)
@@ -290,7 +286,6 @@ def test_client_chat_format_json(httpserver: HTTPServer):
     json={
       'model': 'dummy',
       'messages': [{'role': 'user', 'content': 'Why is the sky blue?'}],
-      'tools': [],
       'format': 'json',
       'stream': False,
     },
@@ -322,7 +317,6 @@ def test_client_chat_format_pydantic(httpserver: HTTPServer):
     json={
       'model': 'dummy',
       'messages': [{'role': 'user', 'content': 'Why is the sky blue?'}],
-      'tools': [],
       'format': {'title': 'ResponseFormat', 'type': 'object', 'properties': {'answer': {'title': 'Answer', 'type': 'string'}, 'confidence': {'title': 'Confidence', 'type': 'number'}}, 'required': ['answer', 'confidence']},
       'stream': False,
     },
@@ -350,7 +344,6 @@ async def test_async_client_chat_format_json(httpserver: HTTPServer):
     json={
       'model': 'dummy',
       'messages': [{'role': 'user', 'content': 'Why is the sky blue?'}],
-      'tools': [],
       'format': 'json',
       'stream': False,
     },
@@ -382,7 +375,6 @@ async def test_async_client_chat_format_pydantic(httpserver: HTTPServer):
     json={
       'model': 'dummy',
       'messages': [{'role': 'user', 'content': 'Why is the sky blue?'}],
-      'tools': [],
       'format': {'title': 'ResponseFormat', 'type': 'object', 'properties': {'answer': {'title': 'Answer', 'type': 'string'}, 'confidence': {'title': 'Confidence', 'type': 'number'}}, 'required': ['answer', 'confidence']},
       'stream': False,
     },
@@ -986,7 +978,6 @@ async def test_async_client_chat(httpserver: HTTPServer):
     json={
       'model': 'dummy',
       'messages': [{'role': 'user', 'content': 'Why is the sky blue?'}],
-      'tools': [],
       'stream': False,
     },
   ).respond_with_json(
@@ -1032,7 +1023,6 @@ async def test_async_client_chat_stream(httpserver: HTTPServer):
     json={
       'model': 'dummy',
       'messages': [{'role': 'user', 'content': 'Why is the sky blue?'}],
-      'tools': [],
       'stream': True,
     },
   ).respond_with_handler(stream_handler)
@@ -1059,7 +1049,6 @@ async def test_async_client_chat_images(httpserver: HTTPServer):
           'images': [PNG_BASE64],
         },
       ],
-      'tools': [],
       'stream': False,
     },
   ).respond_with_json(
@@ -1614,7 +1603,6 @@ def test_client_chat_with_think_level(httpserver: HTTPServer):
     json={
       'model': 'qwen3.8:27b',
       'messages': [{'role': 'user', 'content': 'Hello'}],
-      'tools': [],
       'stream': False,
       'think': 'xhigh',
     },
