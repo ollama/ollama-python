@@ -18,6 +18,27 @@ def test_supported_field_reports_nothing(latest):
   assert response_update.drift_report(latest) == ''
 
 
+def test_missing_stream_media_keeps_other_findings_and_does_not_resolve_known_gaps(latest, monkeypatch):
+  del latest['paths']['/api/generate']['post']['responses']['200']['content']['application/x-ndjson']
+  monkeypatch.setitem(KNOWN_GAPS, 'generate stream', {'old_count': 'missing'})
+  response_schema(latest, 'generate')['properties']['new_count'] = {'type': 'integer'}
+
+  report = response_update.drift_report(latest)
+
+  assert '- generate `new_count` — `missing`' in report
+  assert '- generate stream `(response)` — `missing application/x-ndjson schema for POST /api/generate 200`' in report
+  assert 'remove the resolved exception' not in report
+
+
+def test_media_without_a_schema_is_reported_even_when_the_other_case_matches(latest):
+  latest['paths']['/api/generate']['post']['responses']['200']['content']['application/json'] = {'example': {'response': 'hello'}}
+
+  report = response_update.drift_report(latest)
+
+  assert '- generate `(response)` — `missing application/json schema for POST /api/generate 200`' in report
+  assert 'generate stream' not in report
+
+
 def test_missing_counter_is_reported_for_both_generate_responses(latest):
   for case in ('generate', 'generate stream'):
     response_schema(latest, case)['properties']['draft_eval_count'] = {'type': 'integer', 'description': 'Draft tokens evaluated'}
