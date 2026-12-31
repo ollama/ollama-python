@@ -51,7 +51,9 @@ def resolve(spec, schema):
 def response_schema(spec, case):
   method, path = ROUTES[case.split()[0]]
   media = 'application/x-ndjson' if case.endswith(' stream') else 'application/json'
-  return resolve(spec, spec['paths'][path][method]['responses']['200']['content'][media]['schema'])
+  responses = spec['paths'].get(path, {}).get(method, {}).get('responses', {})
+  content = responses.get('200', {}).get('content', {})
+  return resolve(spec, content.get(media, {}).get('schema'))
 
 
 def field_name(path):
@@ -128,6 +130,12 @@ def response_gaps(spec, case):
   http_method, route = ROUTES[method]
   media = 'application/x-ndjson' if stream else 'application/json'
 
+  schema = response_schema(spec, case)
+  if schema is None:
+    # Without the response schema, no previously missing field can be declared fixed.
+    difference = Difference('missing_response_schema', f'missing {media} schema for {http_method.upper()} {route} 200')
+    return {'': {difference}}, {''}
+
   def reply(request):
     assert (request.method.lower(), request.url.path) == (http_method, route)
     if method in ('chat', 'generate'):
@@ -141,7 +149,7 @@ def response_gaps(spec, case):
   gaps = defaultdict(set)
   unchecked = set()
   try:
-    for path, payload, expected in response_field_samples(spec, response_schema(spec, case), seed=SEEDS[method]):
+    for path, payload, expected in response_field_samples(spec, schema, seed=SEEDS[method]):
       name = field_name(path)
       if expected is UNSUPPORTED:
         gaps[name].add(Difference('unsupported_schema', 'add a response sample for this schema'))
