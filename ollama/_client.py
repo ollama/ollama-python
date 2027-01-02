@@ -1,10 +1,13 @@
+import asyncio
 import contextlib
+import functools
 import ipaddress
 import json
 import os
 import platform
 import sys
 import urllib.parse
+import weakref
 from hashlib import sha256
 from os import PathLike
 from pathlib import Path
@@ -115,13 +118,15 @@ class BaseClient(contextlib.AbstractContextManager, contextlib.AbstractAsyncCont
     if not headers.get('authorization') and api_key:
       headers['authorization'] = f'Bearer {api_key}'
 
-    self._client = client(
+    self._new_client = functools.partial(
+      client,
       base_url=_parse_host(host or os.getenv('OLLAMA_HOST')),
       follow_redirects=follow_redirects,
       timeout=timeout,
       headers=headers,
       **kwargs,
     )
+    self._client = self._new_client()
 
   def __exit__(self, exc_type, exc_val, exc_tb):
     self.close()
@@ -773,7 +778,33 @@ class Client(BaseClient):
 
 class AsyncClient(BaseClient):
   def __init__(self, host: Optional[str] = None, **kwargs) -> None:
+    self._loop_clients: 'weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient]' = weakref.WeakKeyDictionary()
     super().__init__(httpx.AsyncClient, host, **kwargs)
+
+  @property
+  def _client(self) -> httpx.AsyncClient:
+    # httpx.AsyncClient connections belong to the event loop that opened them, so each
+    # running loop (for example one per asyncio.run() call) gets its own client.
+    try:
+      loop = asyncio.get_running_loop()
+    except RuntimeError:
+      return self._default_client
+
+    client = self._loop_clients.get(loop)
+    if client is None:
+      client = self._new_client() if self._default_client_claimed else self._default_client
+      try:
+        self._loop_clients[loop] = client
+      except TypeError:
+        return self._default_client
+      self._default_client_claimed = True
+    return client
+
+  @_client.setter
+  def _client(self, client: httpx.AsyncClient) -> None:
+    self._default_client = client
+    self._default_client_claimed = False
+    self._loop_clients.clear()
 
   async def close(self):
     await self._client.aclose()

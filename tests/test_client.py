@@ -1,9 +1,12 @@
+import asyncio
 import base64
 import inspect
 import json
 import os
 import re
 import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -1634,3 +1637,51 @@ def test_client_chat_with_think_level(httpserver: HTTPServer):
   assert response['model'] == 'qwen3.8:27b'
   assert response['message']['content'] == 'Hi there.'
   assert response['message']['thinking'] == 'Thinking deeply...'
+
+
+class _KeepAliveHandler(BaseHTTPRequestHandler):
+  protocol_version = 'HTTP/1.1'
+
+  def do_GET(self):
+    body = json.dumps({'version': '0.0.0'}).encode()
+    self.send_response(200)
+    self.send_header('Content-Type', 'application/json')
+    self.send_header('Content-Length', str(len(body)))
+    self.end_headers()
+    self.wfile.write(body)
+
+  def log_message(self, *args):
+    pass
+
+
+@pytest.fixture
+def keep_alive_server():
+  server = ThreadingHTTPServer(('127.0.0.1', 0), _KeepAliveHandler)
+  thread = threading.Thread(target=server.serve_forever, daemon=True)
+  thread.start()
+  yield f'http://127.0.0.1:{server.server_address[1]}'
+  server.shutdown()
+  server.server_close()
+
+
+def test_async_client_reused_across_event_loops(keep_alive_server):
+  client = AsyncClient(keep_alive_server)
+
+  for _ in range(3):
+    assert asyncio.run(client._request_raw('GET', '/api/version')).json() == {'version': '0.0.0'}
+
+
+def test_async_client_uses_one_httpx_client_per_event_loop(keep_alive_server):
+  client = AsyncClient(keep_alive_server)
+
+  async def httpx_clients():
+    return client._client, client._client
+
+  first_a, first_b = asyncio.run(httpx_clients())
+  second_a, second_b = asyncio.run(httpx_clients())
+
+  assert first_a is first_b
+  assert second_a is second_b
+  assert first_a is not second_a
+  assert second_a.base_url == first_a.base_url
+  assert second_a.headers == first_a.headers
