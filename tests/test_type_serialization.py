@@ -55,6 +55,18 @@ def test_image_serialization_string_path():
     img.model_dump()
 
 
+def test_image_serialization_string_path_preserves_read_error(tmp_path, monkeypatch):
+  path = tmp_path / 'photo.png'
+  path.write_bytes(b'test image bytes')
+
+  def deny_read(self):
+    raise PermissionError('image is locked')
+
+  monkeypatch.setattr(Path, 'read_bytes', deny_read)
+  with pytest.raises(ValueError, match='image is locked'):
+    Image(value=str(path)).model_dump()
+
+
 @pytest.mark.parametrize('extension', ['PNG', 'JPG', 'JPEG', 'WEBP'])
 def test_image_serialization_string_path_uppercase_extension(extension):
   # A non-existent path with an uppercase image extension must be rejected the
