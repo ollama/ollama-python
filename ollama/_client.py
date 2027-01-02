@@ -1,4 +1,6 @@
+import asyncio
 import contextlib
+import functools
 import ipaddress
 import json
 import os
@@ -115,13 +117,15 @@ class BaseClient(contextlib.AbstractContextManager, contextlib.AbstractAsyncCont
     if not headers.get('authorization') and api_key:
       headers['authorization'] = f'Bearer {api_key}'
 
-    self._client = client(
+    self._new_client = functools.partial(
+      client,
       base_url=_parse_host(host or os.getenv('OLLAMA_HOST')),
       follow_redirects=follow_redirects,
       timeout=timeout,
       headers=headers,
       **kwargs,
     )
+    self._client = self._new_client()
 
   def __exit__(self, exc_type, exc_val, exc_tb):
     self.close()
@@ -773,10 +777,57 @@ class Client(BaseClient):
 
 class AsyncClient(BaseClient):
   def __init__(self, host: Optional[str] = None, **kwargs) -> None:
+    self._loop_clients: Dict[asyncio.AbstractEventLoop, httpx.AsyncClient] = {}
     super().__init__(httpx.AsyncClient, host, **kwargs)
 
+  @property
+  def _client(self) -> httpx.AsyncClient:
+    # httpx.AsyncClient connections belong to the event loop that opened them, so each
+    # running loop (for example one per asyncio.run() call) gets its own client.
+    if self._default_client.is_closed:
+      return self._default_client
+
+    try:
+      loop = asyncio.get_running_loop()
+    except RuntimeError:
+      return self._default_client
+
+    client = self._loop_clients.get(loop)
+    if client is None:
+      self._forget_closed_loops()
+      client = self._new_client() if self._default_client_claimed else self._default_client
+      self._loop_clients[loop] = client
+      self._default_client_claimed = True
+    return client
+
+  @_client.setter
+  def _client(self, client: httpx.AsyncClient) -> None:
+    self._default_client = client
+    self._default_client_claimed = False
+    self._loop_clients.clear()
+
+  def _forget_closed_loops(self) -> None:
+    # Connections opened on a closed loop can no longer be closed gracefully, and they keep
+    # that loop alive. Dropping them lets both be garbage collected.
+    for loop in [loop for loop in self._loop_clients if loop.is_closed()]:
+      if self._loop_clients.pop(loop) is self._default_client:
+        self._default_client = self._new_client()
+        self._default_client_claimed = False
+
   async def close(self):
-    await self._client.aclose()
+    loop = asyncio.get_running_loop()
+    self._forget_closed_loops()
+    for client_loop, client in self._loop_clients.items():
+      if client_loop is loop:
+        await client.aclose()
+      else:
+        asyncio.run_coroutine_threadsafe(client.aclose(), client_loop)
+    self._loop_clients.clear()
+
+    if self._default_client_claimed and not self._default_client.is_closed:
+      # Its connections belong to another loop; keep a closed client so later requests fail.
+      self._default_client = self._new_client()
+    await self._default_client.aclose()
 
   async def _request_raw(self, *args, **kwargs):
     try:
