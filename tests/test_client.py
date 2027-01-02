@@ -1,11 +1,13 @@
 import asyncio
 import base64
+import gc
 import inspect
 import json
 import os
 import re
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -1641,6 +1643,14 @@ def test_client_chat_with_think_level(httpserver: HTTPServer):
 
 class _KeepAliveHandler(BaseHTTPRequestHandler):
   protocol_version = 'HTTP/1.1'
+  open_connections = 0
+
+  def handle(self):
+    type(self).open_connections += 1
+    try:
+      super().handle()
+    finally:
+      type(self).open_connections -= 1
 
   def do_GET(self):
     body = json.dumps({'version': '0.0.0'}).encode()
@@ -1656,6 +1666,7 @@ class _KeepAliveHandler(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def keep_alive_server():
+  _KeepAliveHandler.open_connections = 0
   server = ThreadingHTTPServer(('127.0.0.1', 0), _KeepAliveHandler)
   thread = threading.Thread(target=server.serve_forever, daemon=True)
   thread.start()
@@ -1685,3 +1696,33 @@ def test_async_client_uses_one_httpx_client_per_event_loop(keep_alive_server):
   assert first_a is not second_a
   assert second_a.base_url == first_a.base_url
   assert second_a.headers == first_a.headers
+
+
+def test_async_client_stays_closed_across_event_loops(keep_alive_server):
+  client = AsyncClient(keep_alive_server)
+
+  async def use_and_close():
+    async with client:
+      await client._request_raw('GET', '/api/version')
+
+  asyncio.run(use_and_close())
+
+  with pytest.raises(RuntimeError, match='client has been closed'):
+    asyncio.run(client._request_raw('GET', '/api/version'))
+
+
+def test_async_client_releases_connections_of_finished_event_loops(keep_alive_server):
+  client = AsyncClient(keep_alive_server)
+
+  for _ in range(8):
+    asyncio.run(client._request_raw('GET', '/api/version'))
+  assert len(client._loop_clients) == 1
+
+  asyncio.run(client.close())
+  assert client._loop_clients == {}
+
+  gc.collect()
+  deadline = time.monotonic() + 5
+  while _KeepAliveHandler.open_connections and time.monotonic() < deadline:
+    time.sleep(0.05)
+  assert _KeepAliveHandler.open_connections == 0
